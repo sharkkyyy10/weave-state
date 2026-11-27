@@ -74,3 +74,81 @@ def test_cli_diff(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "modified" in out and "2 layers changed" in out
     rows = json.loads(run("diff", "HEAD~1", "HEAD", "--json"))
     assert {r["change"] for r in rows} == {"modified"} and all(r["norm_change"] > 0 for r in rows)
+
+
+def test_cli_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    from weave.store import Repo
+
+    monkeypatch.chdir(tmp_path)
+    layers = {f"model.layers.{i}.attn.q": (16, 16) for i in range(3)}
+    a, b = make_adapter(1, layers), make_adapter(2, layers)
+    b.layers["model.layers.0.attn.q"] = a["model.layers.0.attn.q"]  # same change -> identical
+    save_adapter(a, tmp_path / "a.safetensors")
+    save_adapter(b, tmp_path / "b.safetensors")
+    run("init")
+    run("add", "a.safetensors")
+    run("commit", "-m", "root")
+    root = Repo.find().head_commit()
+    run("branch", "feature")
+    run("checkout", "feature")
+    run("add", "b.safetensors")
+    run("commit", "-m", "feature work")
+    run("checkout", "main")
+    # main is an ancestor of feature: fast-forward.
+    assert "Fast-forward" in run("merge", "feature")
+    assert "Already up to date" in run("merge", "feature")
+    # Diverge, then merge for real.
+    run("checkout", root or "")
+    run("branch", "side")
+    run("checkout", "side")
+    c = make_adapter(3, layers)
+    save_adapter(c, tmp_path / "c.safetensors")
+    run("add", "c.safetensors")
+    run("commit", "-m", "side work")
+    payload = json.loads(run("merge", "main", "--json", "--no-commit"))
+    assert payload["base"] == root
+    statuses = {r["layer"]: (r["status"], r["strategy"]) for r in payload["rows"]}
+    assert statuses["model.layers.0.attn.q"] == ("ours-only", "ours")  # main left it at base
+    assert {s for s, _ in statuses.values()} <= {"CONFLICT", "auto", "ours-only"}
+    out = run("merge", "main", "--strategy", "sum")
+    assert "overlap" in out and "interference" in out and "strategy" in out
+    repo = Repo.find()
+    assert len(repo.read_commit(repo.head_commit() or "").parent) == 2
+    assert repo.merge_head() is None
+
+
+def test_cli_merge_no_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from weave.store import Repo
+
+    monkeypatch.chdir(tmp_path)
+    save_adapter(make_adapter(1), tmp_path / "a.safetensors")
+    save_adapter(make_adapter(2), tmp_path / "b.safetensors")
+    save_adapter(make_adapter(3), tmp_path / "c.safetensors")
+    run("init")
+    run("add", "a.safetensors")
+    run("commit", "-m", "root")
+    run("branch", "other")
+    run("add", "b.safetensors")
+    run("commit", "-m", "main work")
+    run("checkout", "other")
+    run("add", "c.safetensors")
+    run("commit", "-m", "other work")
+    out = run("merge", "main", "--no-commit", "--layer-strategy", "*.mlp.*:theirs")
+    assert "merge staged" in out
+    repo = Repo.find()
+    assert repo.merge_head() is not None
+    run("commit", "-m", "finish merge")
+    assert repo.merge_head() is None
+    assert len(repo.read_commit(repo.head_commit() or "").parent) == 2
+    bad = runner.invoke(app, ["merge", "main", "--strategy", "nope"])
+    assert bad.exit_code == 1 and "unknown strategy" in bad.output
+
+
+def test_commit_line_shows_branch_and_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_adapter(make_adapter(1), tmp_path / "a.safetensors")
+    run("init")
+    run("add", "a.safetensors")
+    assert "[main " in run("commit", "-m", "hello")

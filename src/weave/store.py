@@ -243,6 +243,18 @@ class Repo:
         self.write_index(commit.tree)
         return cid
 
+    # ---- pending merge -------------------------------------------------------------------
+    def merge_head(self) -> str | None:
+        path = self.dir / "MERGE_HEAD"
+        return path.read_text().strip() if path.exists() else None
+
+    def set_merge_head(self, cid: str | None) -> None:
+        path = self.dir / "MERGE_HEAD"
+        if cid is None:
+            path.unlink(missing_ok=True)
+        else:
+            _atomic_write(path, f"{cid}\n".encode())
+
     # ---- revisions ----------------------------------------------------------------------
     def resolve(self, rev: str) -> str:
         """Resolve ``HEAD``, a branch, a (prefix of a) commit id, with optional ``~n`` / ``^``."""

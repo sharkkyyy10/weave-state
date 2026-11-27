@@ -10,6 +10,7 @@ from typing import ParamSpec, TypeVar
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from weave import __version__
 from weave.adapter import AdapterFormatError, load_adapter, save_adapter
@@ -111,7 +112,8 @@ def commit(
     if not repo.read_index():
         raise WeaveError("nothing staged (use `weave add`)")
     head = repo.head_commit()
-    if head is not None and repo.read_commit(head).tree == repo.read_index() and eval_suite is None:
+    unchanged = head is not None and repo.read_commit(head).tree == repo.read_index()
+    if unchanged and eval_suite is None and repo.merge_head() is None:
         raise WeaveError("nothing to commit: the index matches HEAD")
     metrics: dict[str, float] = {}
     suite_rel: str | None = None
@@ -124,8 +126,10 @@ def commit(
         suite_rel = _rel(repo, eval_suite)
         for line in result.lines():
             console.print(line)
-    cid = repo.commit(message, metrics=metrics, suite=suite_rel)
-    console.print(f"[{repo.head_ref() or 'detached'} {short(cid)}] {message}")
+    pending = repo.merge_head()
+    cid = repo.commit(message, metrics=metrics, suite=suite_rel, extra_parents=(pending,) if pending else ())
+    repo.set_merge_head(None)
+    console.print(escape(f"[{repo.head_ref() or 'detached'} {short(cid)}] {message}"))
 
 
 def _rel(repo: Repo, path: Path) -> str:
@@ -259,3 +263,149 @@ def diff(
     console.print(table)
     unchanged = sum(r.change == "unchanged" for r in rows)
     console.print(f"{len(rows) - unchanged} layers changed, {unchanged} unchanged")
+
+
+def _status_style(status: str) -> str:
+    return "[bold red]CONFLICT[/]" if status == "CONFLICT" else status
+
+
+def _evaluate_suites(
+    repo: Repo, adapter_paths: list[Path], adapter: object, device: str
+) -> tuple[dict[str, float], str | None]:
+    from weave.adapter import Adapter
+    from weave.evaluate import load_suite, run_suite
+
+    assert isinstance(adapter, Adapter)
+    metrics: dict[str, float] = {}
+    first: str | None = None
+    for path in adapter_paths:
+        suite = load_suite(path)
+        metrics.update(run_suite(suite, adapter, device, root=repo.root).metrics)
+        first = first or _rel(repo, path)
+    return metrics, first
+
+
+@app.command()
+@friendly
+def merge(
+    rev: str = typer.Argument(..., help="Revision to merge into HEAD."),
+    strategy: str = typer.Option("auto", "--strategy", help="auto|ours|theirs|orthogonal|ties|sum"),
+    layer_strategy: list[str] = typer.Option(
+        [], "--layer-strategy", help="Per-layer override PATTERN:strategy (glob, repeatable)."
+    ),
+    conflict_threshold: float = typer.Option(
+        0.5, "--conflict-threshold", help="Overlap that counts as a clash."
+    ),
+    max_rank: int = typer.Option(64, "--max-rank", help="Rank cap for refactored layers."),
+    message: str | None = typer.Option(None, "-m", "--message", help="Merge commit message."),
+    no_commit: bool = typer.Option(
+        False, "--no-commit", help="Stage the result; finish with `weave commit`."
+    ),
+    no_ff: bool = typer.Option(
+        False, "--no-ff", help="Create a merge commit even when fast-forward is possible."
+    ),
+    eval_suite: Path | None = typer.Option(None, "--eval", help="Extra suite to evaluate the result with."),
+    device: str = typer.Option("cpu", help="Device passed to evaluation entry points."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Merge REV into HEAD with per-layer conflict detection, then evaluate both parents' suites."""
+    import json
+
+    from rich.table import Table
+
+    from weave.adapter import Adapter
+    from weave.merge import merge_adapters, parse_layer_strategies
+    from weave.strategies import CHOICES
+
+    if strategy not in CHOICES:
+        raise WeaveError(f"unknown strategy {strategy!r} (choose from {', '.join(CHOICES)})")
+    try:
+        overrides = parse_layer_strategies(layer_strategy)
+    except ValueError as exc:
+        raise WeaveError(str(exc)) from exc
+    repo = Repo.find()
+    head = repo.head_commit()
+    if head is None:
+        raise WeaveError("HEAD has no commits yet")
+    other = repo.resolve(rev)
+    if other in repo.ancestors(head):
+        console.print("Already up to date.")
+        return
+    if head in repo.ancestors(other) and not no_ff:
+        repo.update_head(other)
+        repo.write_index(repo.read_commit(other).tree)
+        console.print(f"Fast-forward {short(head)}..{short(other)}")
+        return
+    base_id = repo.merge_base(head, other)
+    base = repo.read_tree(repo.read_commit(base_id).tree) if base_id else Adapter()
+    ours_c, theirs_c = repo.read_commit(head), repo.read_commit(other)
+    result = merge_adapters(
+        repo.read_tree(ours_c.tree),
+        repo.read_tree(theirs_c.tree),
+        base,
+        strategy=strategy,
+        layer_strategies=overrides,
+        threshold=conflict_threshold,
+        max_rank=max_rank,
+    )
+    suites = [repo.root / c.suite for c in (ours_c, theirs_c) if c.suite]
+    if eval_suite is not None:
+        suites.append(eval_suite)
+    unique = list(dict.fromkeys(p.resolve() for p in suites))
+    metrics, suite_rel = _evaluate_suites(repo, unique, result.adapter, device)
+
+    if as_json:
+        payload = {
+            "base": base_id,
+            "rows": [r.to_json() for r in result.rows],
+            "metrics": metrics,
+            "parents": {"ours": ours_c.metrics, "theirs": theirs_c.metrics},
+        }
+        typer.echo(json.dumps(payload, indent=2))
+    else:
+        table = Table(box=None, header_style="bold", pad_edge=False)
+        for col, just in (
+            ("layer", "left"),
+            ("overlap", "right"),
+            ("interference", "right"),
+            ("status", "left"),
+            ("strategy", "left"),
+            ("energy lost", "right"),
+        ):
+            table.add_column(col, justify=just)  # type: ignore[arg-type]
+        for r in result.rows:
+            lost = f"{r.energy_lost:.1%}" if r.strategy == "orthogonal" else ""
+            table.add_row(
+                r.layer,
+                f"{r.overlap:.2f}",
+                f"{r.interference:.2f}",
+                _status_style(r.status),
+                r.strategy,
+                lost,
+            )
+        console.print(table)
+        console.print(f"{result.conflict_count} conflicting layers of {len(result.rows)} merged")
+        if metrics:
+            mt = Table(box=None, header_style="bold", pad_edge=False)
+            for col in ("metric", "merged", "Δ vs ours", "Δ vs theirs"):
+                mt.add_column(col, justify="left" if col == "metric" else "right")
+            for key, value in sorted(metrics.items()):
+                d_o = f"{value - ours_c.metrics[key]:+.4f}" if key in ours_c.metrics else "—"
+                d_t = f"{value - theirs_c.metrics[key]:+.4f}" if key in theirs_c.metrics else "—"
+                mt.add_row(key, f"{value:.4f}", d_o, d_t)
+            console.print(mt)
+
+    tree = repo.write_tree(result.adapter)
+    if no_commit:
+        repo.write_index(tree)
+        repo.set_merge_head(other)
+        if not as_json:
+            console.print("merge staged; record it with `weave commit -m ...`")
+        return
+    branch_name = repo.head_ref() or short(head)
+    msg = message or f"merge {rev} into {branch_name}"
+    repo.write_index(tree)
+    cid = repo.commit(msg, metrics=metrics, suite=suite_rel, extra_parents=(other,))
+    repo.set_merge_head(None)
+    if not as_json:
+        console.print(escape(f"[{branch_name} {short(cid)}] {msg}"))
