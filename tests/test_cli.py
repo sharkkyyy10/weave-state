@@ -57,3 +57,20 @@ def test_cli_errors_are_friendly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_version() -> None:
     assert "weave 1.0.0" in run("--version")
+
+
+def test_cli_diff(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    monkeypatch.chdir(tmp_path)
+    save_adapter(make_adapter(1), tmp_path / "a1.safetensors")
+    save_adapter(make_adapter(2), tmp_path / "a2.safetensors")
+    run("init")
+    run("add", "a1.safetensors")
+    run("commit", "-m", "one")
+    run("add", "a2.safetensors")
+    run("commit", "-m", "two")
+    out = run("diff", "HEAD~1", "HEAD")
+    assert "modified" in out and "2 layers changed" in out
+    rows = json.loads(run("diff", "HEAD~1", "HEAD", "--json"))
+    assert {r["change"] for r in rows} == {"modified"} and all(r["norm_change"] > 0 for r in rows)

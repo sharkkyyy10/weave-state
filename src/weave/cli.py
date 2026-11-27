@@ -215,3 +215,47 @@ def export(
     ad = repo.adapter_at(rev)
     cfg = save_adapter(ad, out, config)
     console.print(f"wrote {out} and {cfg} ({len(ad)} layers)")
+
+
+def _fmt(x: float | None, digits: int = 4) -> str:
+    return "—" if x is None else f"{x:.{digits}f}"
+
+
+@app.command()
+@friendly
+def diff(
+    rev_a: str = typer.Argument(..., help="Old revision."),
+    rev_b: str = typer.Argument(..., help="New revision."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+    top_k: int = typer.Option(3, "--top-k", help="Principal angles to report per layer."),
+) -> None:
+    """Per-layer |dW|_F change, rank usage and the principal directions that moved most."""
+    import json
+
+    from rich.table import Table
+
+    from weave.diff import diff_adapters
+
+    repo = Repo.find()
+    rows = diff_adapters(repo.adapter_at(rev_a), repo.adapter_at(rev_b), top_k=top_k)
+    if as_json:
+        typer.echo(json.dumps([r.to_json() for r in rows], indent=2))
+        return
+    table = Table(box=None, header_style="bold")
+    for col in ("layer", "change", "|dW| a→b", "Δ|dW|", "rank a→b", "top angles (°)"):
+        table.add_column(col, justify="left" if col in ("layer", "change", "top angles (°)") else "right")
+    for r in rows:
+        if r.change == "unchanged":
+            continue
+        angles = ", ".join(f"{a:.1f}" for a in r.angles_out_deg) or "—"
+        table.add_row(
+            r.layer,
+            r.change,
+            f"{r.norm_a:.3f}→{r.norm_b:.3f}",
+            _fmt(r.norm_change, 3),
+            f"{r.energy_rank_a}/{r.rank_a}→{r.energy_rank_b}/{r.rank_b}",
+            angles,
+        )
+    console.print(table)
+    unchanged = sum(r.change == "unchanged" for r in rows)
+    console.print(f"{len(rows) - unchanged} layers changed, {unchanged} unchanged")
