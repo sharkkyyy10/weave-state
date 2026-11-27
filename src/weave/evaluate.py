@@ -160,3 +160,37 @@ def pick_metric(metrics: Mapping[str, float], name: str) -> str:
     if not hits:
         raise WeaveError(f"metric {name!r} not reported (have: {', '.join(sorted(metrics)) or 'none'})")
     raise WeaveError(f"metric {name!r} is ambiguous; choose one of: {', '.join(hits)}")
+
+
+def tree_digest(tree: Mapping[str, str]) -> str:
+    """Identifies an adapter state by the blobs it is made of."""
+    from weave.objects import canonical_json, sha256
+
+    return sha256(canonical_json(dict(sorted(tree.items()))))
+
+
+@dataclass
+class MetricCache:
+    """Suite results cached on disk per (suite definition, adapter tree)."""
+
+    root: Path
+    suite_digest: str
+
+    def _path(self, tree: Mapping[str, str]) -> Path:
+        return self.root / self.suite_digest / f"{tree_digest(tree)}.json"
+
+    def get(self, tree: Mapping[str, str]) -> dict[str, float] | None:
+        path = self._path(tree)
+        if not path.exists():
+            return None
+        import json
+
+        data: dict[str, float] = json.loads(path.read_text())
+        return data
+
+    def put(self, tree: Mapping[str, str], metrics: Mapping[str, float]) -> None:
+        import json
+
+        path = self._path(tree)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(sorted(metrics.items())), indent=2) + "\n")

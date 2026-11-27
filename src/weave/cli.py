@@ -409,3 +409,114 @@ def merge(
     repo.set_merge_head(None)
     if not as_json:
         console.print(escape(f"[{branch_name} {short(cid)}] {msg}"))
+
+
+class _SuiteMeter:
+    """Evaluate adapters with a suite, caching results per adapter tree."""
+
+    def __init__(self, repo: Repo, suite_path: Path, metric: str, device: str) -> None:
+        from weave.evaluate import MetricCache, load_suite
+
+        self.repo = repo
+        self.suite = load_suite(suite_path)
+        self.cache = MetricCache(repo.dir / "cache" / "metrics", self.suite.digest())
+        self.metric = metric
+        self.device = device
+        self.runs = 0
+
+    def metrics_for(self, adapter: object) -> dict[str, float]:
+        from weave.adapter import Adapter
+        from weave.evaluate import run_suite
+
+        assert isinstance(adapter, Adapter)
+        tree = self.repo.write_tree(adapter)
+        cached = self.cache.get(tree)
+        if cached is not None:
+            return cached
+        self.runs += 1
+        metrics = run_suite(self.suite, adapter, self.device, root=self.repo.root).metrics
+        self.cache.put(tree, metrics)
+        return metrics
+
+    def value(self, adapter: object) -> float:
+        from weave.evaluate import pick_metric
+
+        metrics = self.metrics_for(adapter)
+        return metrics[pick_metric(metrics, self.metric)]
+
+
+@app.command("bisect")
+@friendly
+def bisect_cmd(
+    good: str = typer.Option(..., "--good", help="A revision known to be good."),
+    bad: str = typer.Option(..., "--bad", help="A revision known to be bad."),
+    eval_suite: Path = typer.Option(..., "--eval", help="suite.yaml used to measure each commit."),
+    metric: str = typer.Option(..., "--metric", help="Metric name, e.g. acc or reverse/acc."),
+    min_value: float | None = typer.Option(None, "--min", help="Good when metric >= this."),
+    max_value: float | None = typer.Option(None, "--max", help="Good when metric <= this."),
+    verify: bool = typer.Option(False, "--verify-endpoints", help="Also evaluate --good and --bad."),
+    device: str = typer.Option("cpu", help="Device passed to evaluation entry points."),
+) -> None:
+    """Binary-search first-parent history for the first commit that fails the threshold."""
+    from weave.bisect import bisect
+
+    if min_value is None and max_value is None:
+        raise WeaveError("give --min and/or --max")
+    repo = Repo.find()
+    meter = _SuiteMeter(repo, eval_suite, metric, device)
+
+    def measure(cid: str) -> tuple[float, bool]:
+        value = meter.value(repo.adapter_at(cid))
+        ok = (min_value is None or value >= min_value) and (max_value is None or value <= max_value)
+        mark = "[green]good[/]" if ok else "[red]bad[/]"
+        console.print(f"  {short(cid)}  {metric}={value:.4f}  {mark}")
+        return value, ok
+
+    result = bisect(repo, good, bad, measure, verify_endpoints=verify)
+    c = repo.read_commit(result.first_bad)
+    console.print(
+        f"first bad commit: [yellow]{short(result.first_bad)}[/] {escape(c.message)}"
+        f"  ({len(result.steps)} probes, {meter.runs} suite runs, {result.candidates} candidates)"
+    )
+
+
+@app.command("blame")
+@friendly
+def blame_cmd(
+    rev: str = typer.Argument("HEAD", help="Commit whose change to explain."),
+    eval_suite: Path = typer.Option(..., "--eval", help="suite.yaml used to measure ablations."),
+    metric: str = typer.Option(..., "--metric", help="Metric name, e.g. acc or reverse/acc."),
+    group: str = typer.Option("block", "--group", help="block, layer, or a regex naming the group."),
+    lower_is_better: bool = typer.Option(False, "--lower-is-better", help="For losses and error rates."),
+    depth: int = typer.Option(20, "--depth", help="How far back to walk history."),
+    against: str | None = typer.Option(
+        None, "--against", help="Ablate back to this revision (default parent)."
+    ),
+    device: str = typer.Option("cpu", help="Device passed to evaluation entry points."),
+) -> None:
+    """Rank layer groups by the metric drop their change caused, then find where it first appeared."""
+    from rich.table import Table
+
+    from weave.adapter import Adapter
+    from weave.blame import blame
+
+    repo = Repo.find()
+    meter = _SuiteMeter(repo, eval_suite, metric, device)
+
+    def measure(adapter: Adapter) -> float:
+        return meter.value(adapter)
+
+    result = blame(
+        repo, rev, measure, group=group, higher_is_better=not lower_is_better, depth=depth, against=against
+    )
+    console.print(f"{metric} at {short(result.target)}: {result.baseline:.4f}")
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    for col in ("group", "layers", f"{metric} if reverted", "drop caused"):
+        table.add_column(col, justify="left" if col in ("group", "layers") else "right")
+    for g in result.groups:
+        table.add_row(g.group, str(len(g.layers)), f"{g.ablated:.4f}", f"{g.drop:+.4f}")
+    console.print(table)
+    if result.origin is not None:
+        c = repo.read_commit(result.origin)
+        top = result.groups[0].group
+        console.print(f"{top}: drop first appears in [yellow]{short(result.origin)}[/] {escape(c.message)}")
