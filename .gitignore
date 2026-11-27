@@ -1,0 +1,16 @@
+.env
+.env.*
+node_modules/
+dist/
+target/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+playwright-report/
+test-results/
+*.egg-info/
+build/
+/experiments/tiny/.cache/

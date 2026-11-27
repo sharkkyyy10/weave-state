@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "weave-state"
+version = "1.0.0"
+description = "Version control for fine-tune adapters, with real merge conflicts, bisect and blame."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "sharkkyyy10" }]
+requires-python = ">=3.11"
+keywords = ["lora", "adapters", "version-control", "model-merging", "pytorch"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Version Control",
+  "Typing :: Typed",
+]
+dependencies = [
+  "torch>=2.2",
+  "safetensors>=0.4",
+  "numpy>=1.26",
+  "typer>=0.12",
+  "rich>=13",
+  "zstandard>=0.22",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "hypothesis>=6.100",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "types-PyYAML",
+  "build>=1.2",
+  "twine>=5",
+]
+
+[project.urls]
+Homepage = "https://github.com/sharkkyyy10/weave-state"
+Repository = "https://github.com/sharkkyyy10/weave-state"
+Issues = "https://github.com/sharkkyyy10/weave-state/issues"
+
+[project.scripts]
+weave = "weave.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/weave"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/weave", "tests", "README.md", "LICENSE", "CITATION.cff", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["site"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/weave/cli.py" = ["B008"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+disallow_untyped_defs = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["safetensors.*", "zstandard.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
