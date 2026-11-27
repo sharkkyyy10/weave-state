@@ -1,0 +1,299 @@
+{
+  "threshold": 0.5,
+  "pair": [
+    "reverse",
+    "arith"
+  ],
+  "layers": [
+    {
+      "layer": "model.layers.0.attn.q",
+      "omega": 0.0428,
+      "omega_out": 0.0428,
+      "omega_in": 0.09,
+      "iota": 0.0,
+      "vec_cos": 0.0002,
+      "cos_out": [
+        0.2788,
+        0.2413,
+        0.1707,
+        0.0778
+      ],
+      "cos_in": [
+        0.4507,
+        0.3021,
+        0.2439,
+        0.0792
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.1847,
+      "norm_reverse": 6.8651,
+      "norm_arith": 5.7953
+    },
+    {
+      "layer": "model.layers.0.attn.v",
+      "omega": 0.0544,
+      "omega_out": 0.0681,
+      "omega_in": 0.0544,
+      "iota": 0.0008,
+      "vec_cos": -0.0178,
+      "cos_out": [
+        0.4606,
+        0.3311,
+        0.2336,
+        0.1564,
+        0.088,
+        0.0029
+      ],
+      "cos_in": [
+        0.3694,
+        0.3291,
+        0.2147,
+        0.154,
+        0.105,
+        0.0269
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.1532,
+      "norm_reverse": 3.8841,
+      "norm_arith": 3.0364
+    },
+    {
+      "layer": "model.layers.0.mlp.up",
+      "omega": 0.0161,
+      "omega_out": 0.0161,
+      "omega_in": 0.0665,
+      "iota": 0.0,
+      "vec_cos": 0.0024,
+      "cos_out": [
+        0.2324,
+        0.1607,
+        0.1155,
+        0.1029,
+        0.0824,
+        0.0452,
+        0.0027
+      ],
+      "cos_in": [
+        0.4751,
+        0.3415,
+        0.2628,
+        0.1798,
+        0.1175,
+        0.0887,
+        0.0192
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.1003,
+      "norm_reverse": 17.9055,
+      "norm_arith": 12.8403
+    },
+    {
+      "layer": "model.layers.1.attn.q",
+      "omega": 0.0257,
+      "omega_out": 0.0257,
+      "omega_in": 0.0564,
+      "iota": 0.0001,
+      "vec_cos": -0.0069,
+      "cos_out": [
+        0.2337,
+        0.2002,
+        0.0827,
+        0.0343
+      ],
+      "cos_in": [
+        0.3982,
+        0.1948,
+        0.1383,
+        0.1008
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.1433,
+      "norm_reverse": 14.9394,
+      "norm_arith": 6.6664
+    },
+    {
+      "layer": "model.layers.1.attn.v",
+      "omega": 0.047,
+      "omega_out": 0.0771,
+      "omega_in": 0.047,
+      "iota": 0.0,
+      "vec_cos": 0.0174,
+      "cos_out": [
+        0.5173,
+        0.1814,
+        0.0834,
+        0.0297
+      ],
+      "cos_in": [
+        0.3304,
+        0.2487,
+        0.1174,
+        0.0573
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.1919,
+      "norm_reverse": 9.4188,
+      "norm_arith": 6.4027
+    },
+    {
+      "layer": "model.layers.1.mlp.up",
+      "omega": 0.0397,
+      "omega_out": 0.0397,
+      "omega_in": 0.0454,
+      "iota": 0.0,
+      "vec_cos": 0.0111,
+      "cos_out": [
+        0.3212,
+        0.183,
+        0.1394,
+        0.0517
+      ],
+      "cos_in": [
+        0.3475,
+        0.2349,
+        0.071,
+        0.0246
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.104,
+      "norm_reverse": 18.5525,
+      "norm_arith": 22.0606
+    },
+    {
+      "layer": "model.layers.2.attn.q",
+      "omega": 0.0502,
+      "omega_out": 0.0502,
+      "omega_in": 0.1044,
+      "iota": 0.0,
+      "vec_cos": 0.0174,
+      "cos_out": [
+        0.2631,
+        0.1769
+      ],
+      "cos_in": [
+        0.4552,
+        0.0408
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.2978,
+      "norm_reverse": 19.4172,
+      "norm_arith": 7.087
+    },
+    {
+      "layer": "model.layers.2.attn.v",
+      "omega": 0.095,
+      "omega_out": 0.1226,
+      "omega_in": 0.095,
+      "iota": 0.0,
+      "vec_cos": -0.0013,
+      "cos_out": [
+        0.5006,
+        0.3997,
+        0.2526,
+        0.1281
+      ],
+      "cos_in": [
+        0.4651,
+        0.2886,
+        0.2492,
+        0.1358
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.279,
+      "norm_reverse": 14.6451,
+      "norm_arith": 4.5963
+    },
+    {
+      "layer": "model.layers.2.mlp.up",
+      "omega": 0.059,
+      "omega_out": 0.059,
+      "omega_in": 0.1578,
+      "iota": 0.0019,
+      "vec_cos": -0.0417,
+      "cos_out": [
+        0.3241,
+        0.1142
+      ],
+      "cos_in": [
+        0.5575,
+        0.0694
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.2684,
+      "norm_reverse": 19.5988,
+      "norm_arith": 14.9077
+    },
+    {
+      "layer": "model.layers.3.attn.q",
+      "omega": 0.0418,
+      "omega_out": 0.0418,
+      "omega_in": 0.0838,
+      "iota": 0.0,
+      "vec_cos": 0.0149,
+      "cos_out": [
+        0.2626,
+        0.121
+      ],
+      "cos_in": [
+        0.337,
+        0.2326
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.2083,
+      "norm_reverse": 18.0727,
+      "norm_arith": 8.8487
+    },
+    {
+      "layer": "model.layers.3.attn.v",
+      "omega": 0.0264,
+      "omega_out": 0.1352,
+      "omega_in": 0.0264,
+      "iota": 0.0003,
+      "vec_cos": -0.022,
+      "cos_out": [
+        0.5192,
+        0.0278
+      ],
+      "cos_in": [
+        0.219,
+        0.069
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.2874,
+      "norm_reverse": 15.9223,
+      "norm_arith": 7.705
+    },
+    {
+      "layer": "model.layers.3.mlp.up",
+      "omega": 0.1003,
+      "omega_out": 0.1061,
+      "omega_in": 0.1003,
+      "iota": 0.0028,
+      "vec_cos": -0.0279,
+      "cos_out": [
+        0.4469,
+        0.1114
+      ],
+      "cos_in": [
+        0.3793,
+        0.2381
+      ],
+      "status": "auto",
+      "strategy": "sum",
+      "energy_lost": 0.2385,
+      "norm_reverse": 14.8124,
+      "norm_arith": 14.6761
+    }
+  ]
+}

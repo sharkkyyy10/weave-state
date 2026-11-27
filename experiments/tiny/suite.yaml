@@ -1,0 +1,8 @@
+# Evaluation suite for the tiny experiment's adapters (run experiments/tiny/run.py first).
+tasks:
+  - name: reverse
+    entry: tasks:eval_reverse
+    thresholds: {acc: 0.5}
+  - name: arith
+    entry: tasks:eval_arith
+    thresholds: {acc: 0.5}

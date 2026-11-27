@@ -1,3 +1,22 @@
 # Weave-State
 
-Git semantics for weights, including the conflicts.
+**Git semantics for weights, including the conflicts.**
+
+Weave-State is version control for LoRA adapters: `commit`, `branch`, `diff`, `merge`, `bisect` and `blame`, applied to weight deltas. Two adapters that use the same directions in the same layers produce a merge conflict, reported per layer the way git reports conflicting lines.
+
+## Results on the tiny experiment
+
+<!-- results:start -->
+**Merged reverse + arith: retained 14.8% / 11.4% of single-task accuracy with `auto` vs 14.8% / 11.4% with naive `sum`.**
+
+Single-task accuracy: reverse 76.6%, arith 99.6% (exact match on 512 held-out examples each).
+
+| strategy | reverse acc | arith acc | retained (reverse / arith) | conflicting layers |
+|---|---:|---:|---:|---:|
+| `sum` (naive) | 11.3% | 11.3% | 14.8% / 11.4% | 0 |
+| `ties` | 0.0% | 3.5% | 0.0% / 3.5% | 0 |
+| `orthogonal` | 26.0% | 9.0% | 33.9% / 9.0% | 0 |
+| `auto` (default) | 11.3% | 11.3% | 14.8% / 11.4% | 0 |
+
+Source: `site/public/data/experiment.json` (python experiments/tiny/run.py, seed 7, torch 2.15.0+cpu, full run 99 s on CPU).
+<!-- results:end -->

@@ -1,0 +1,42 @@
+# The tiny experiment
+
+A controlled testbed for adapter merging that runs on a laptop CPU in under three minutes.
+
+```bash
+python experiments/tiny/run.py           # full run, writes site/public/data/{experiment,conflicts}.json
+python experiments/tiny/run.py --quick   # 200-step smoke run (used by scripts/check.sh)
+python scripts/readme_numbers.py         # copy the measured numbers into README.md
+```
+
+## Design
+
+- **Base model:** 4-layer causal transformer, d=128, 4 heads, MLP ratio 4, rotary positions,
+  60-symbol vocabulary. Trained from scratch (seed 7) for 2,000 steps of 24 sequences on a mixed
+  synthetic language: copy, predecessor lookup, a sparse bigram "grammar", 3-digit increment and
+  carry-free digit-wise sums. The base model never sees the two adapter tasks and scores 0% on both.
+- **Adapters:** rank-8 LoRA (alpha 16) on every block's `attn.q`, `attn.v` and `mlp.up`, 400 steps,
+  learning rate 1e-2, with 25% of every batch replayed from the pretraining mix so an adapter also
+  learns to leave unrelated behaviour alone.
+  - **reverse:** reverse 6–10 distinct letters (`REV a b c = c b a`).
+  - **arith:** add two 3-digit numbers (`ADD 1 2 3 + 4 5 6 = …`), written least-significant digit
+    first so carries flow in the order the model writes digits.
+- **Metric:** exact match of the whole answer under teacher forcing, which equals greedy decoding
+  (a test checks this) at the cost of one forward pass.
+- **Merges:** `sum`, `ties`, `orthogonal` and `auto` at the default conflict threshold 0.5, plus an
+  `auto` threshold sweep that is reported but never used for the headline.
+
+## Reproducibility
+
+Every random draw goes through `weave.rng`; torch runs with `use_deterministic_algorithms(True)`
+and one intra-op thread per process. The two adapters train in separate processes (each single
+threaded) so the full run fits the time budget; that does not change any result. On the same
+platform (CPU, torch version, Python version) the outputs are bit-for-bit identical apart from
+the `timing_s` field. Across platforms, floating-point reductions in BLAS differ, so accuracies
+may move by a few examples; regenerate the files rather than comparing them across machines.
+
+The full run also writes `experiments/tiny/.cache/` (base model and both adapters, git-ignored),
+which `suite.yaml` uses so you can try the CLI on real adapters:
+
+```bash
+weave init && weave add experiments/tiny/.cache/reverse.safetensors && weave commit -m reverse --eval experiments/tiny/suite.yaml
+```

@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "command": "python experiments/tiny/run.py",
+  "quick": false,
+  "seeds": {
+    "base": 7,
+    "adapters": 7,
+    "data": 7
+  },
+  "config": {
+    "pretrain_steps": 2000,
+    "adapter_steps": 400,
+    "eval_batches": 8,
+    "eval_batch_size": 64,
+    "model": {
+      "layers": 4,
+      "d_model": 128,
+      "heads": 4,
+      "mlp_ratio": 4,
+      "positions": "rotary"
+    },
+    "adapter": {
+      "rank": 8,
+      "alpha": 16,
+      "targets": [
+        "attn.q",
+        "attn.v",
+        "mlp.up"
+      ],
+      "replay": 0.25
+    },
+    "conflict_threshold": 0.5
+  },
+  "platform": {
+    "python": "3.14.8",
+    "torch": "2.15.0+cpu",
+    "machine": "x86_64",
+    "system": "Linux"
+  },
+  "timing_s": {
+    "pretrain": 74.6,
+    "adapters": 19.5,
+    "merge_and_eval": 4.3,
+    "total": 98.6
+  },
+  "base": {
+    "skills_acc": {
+      "copy": 0.9844,
+      "pred": 0.1875,
+      "succ": 1.0,
+      "dsum": 1.0
+    },
+    "tasks_acc": {
+      "reverse": 0.0,
+      "arith": 0.0
+    }
+  },
+  "single": {
+    "reverse": {
+      "reverse": {
+        "acc": 0.7656,
+        "loss": 0.1068
+      },
+      "arith": {
+        "acc": 0.0,
+        "loss": 11.0994
+      }
+    },
+    "arith": {
+      "reverse": {
+        "acc": 0.0,
+        "loss": 7.841
+      },
+      "arith": {
+        "acc": 0.9961,
+        "loss": 0.0041
+      }
+    }
+  },
+  "strategies": [
+    {
+      "name": "sum",
+      "acc": {
+        "reverse": 0.1133,
+        "arith": 0.1133
+      },
+      "loss": {
+        "reverse": 0.9081,
+        "arith": 1.5912
+      },
+      "retained": {
+        "reverse": 0.148,
+        "arith": 0.1137
+      },
+      "delta": {
+        "reverse": -0.6523,
+        "arith": -0.8828
+      },
+      "conflicts": 0
+    },
+    {
+      "name": "ties",
+      "acc": {
+        "reverse": 0.0,
+        "arith": 0.0352
+      },
+      "loss": {
+        "reverse": 2.1052,
+        "arith": 2.4058
+      },
+      "retained": {
+        "reverse": 0.0,
+        "arith": 0.0353
+      },
+      "delta": {
+        "reverse": -0.7656,
+        "arith": -0.9609
+      },
+      "conflicts": 0
+    },
+    {
+      "name": "orthogonal",
+      "acc": {
+        "reverse": 0.2598,
+        "arith": 0.0898
+      },
+      "loss": {
+        "reverse": 0.6318,
+        "arith": 2.3198
+      },
+      "retained": {
+        "reverse": 0.3393,
+        "arith": 0.0902
+      },
+      "delta": {
+        "reverse": -0.5058,
+        "arith": -0.9063
+      },
+      "conflicts": 0
+    },
+    {
+      "name": "auto",
+      "acc": {
+        "reverse": 0.1133,
+        "arith": 0.1133
+      },
+      "loss": {
+        "reverse": 0.9081,
+        "arith": 1.5912
+      },
+      "retained": {
+        "reverse": 0.148,
+        "arith": 0.1137
+      },
+      "delta": {
+        "reverse": -0.6523,
+        "arith": -0.8828
+      },
+      "conflicts": 0
+    }
+  ],
+  "threshold_sweep": [
+    {
+      "threshold": 0.5,
+      "conflicts": 0,
+      "acc": {
+        "reverse": 0.1133,
+        "arith": 0.1133
+      },
+      "retained": {
+        "reverse": 0.148,
+        "arith": 0.1137
+      }
+    },
+    {
+      "threshold": 0.25,
+      "conflicts": 0,
+      "acc": {
+        "reverse": 0.1133,
+        "arith": 0.1133
+      },
+      "retained": {
+        "reverse": 0.148,
+        "arith": 0.1137
+      }
+    },
+    {
+      "threshold": 0.1,
+      "conflicts": 1,
+      "acc": {
+        "reverse": 0.0996,
+        "arith": 0.1191
+      },
+      "retained": {
+        "reverse": 0.1301,
+        "arith": 0.1196
+      }
+    },
+    {
+      "threshold": 0.05,
+      "conflicts": 5,
+      "acc": {
+        "reverse": 0.1328,
+        "arith": 0.1348
+      },
+      "retained": {
+        "reverse": 0.1735,
+        "arith": 0.1353
+      }
+    }
+  ]
+}
