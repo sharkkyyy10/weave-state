@@ -1,0 +1,55 @@
+# Deviations from the build plan
+
+Everything below differs from `docs/BUILD_PLAN.md`, with the reason. Measured values live in
+`site/public/data/experiment.json`; the README quotes them through `scripts/readme_numbers.py`.
+
+## Results that miss the plan's targets
+
+- **Leased merges keep about half of each task, not ≥ 95%.** Leases do what they promise in weight
+  space (disjoint to ~1e-16, merged overlap ω ~1e-15, tested), but in the tiny model the two tasks'
+  activations share nearly every direction from block 1 on: at most 2 directions per layer carry
+  100x more energy for one task than the other. A lease controls which inputs an adapter reads, so
+  some of the other task's inputs still reach it. The test asserts what holds (ω < 1e-4, leased
+  merge beats the naive sum on both tasks, the target and whether it was met are recorded); the
+  95% figure is reported as not met rather than tuned around.
+- **The merge oracle misses two of its three acceptance numbers** (within 2% of the best uniform
+  strategy; Spearman ≥ 0.7). Runtime (< 30 s) is met. Per the plan's moonshot rules the
+  `MOONSHOT` flag stays off by default and the values are in the README; the oracle's maths is
+  tested on a loss where the Taylor model is exact, and a test keeps the flag in agreement with the
+  measured acceptance.
+
+## Method choices the plan left open or that needed adjusting
+
+- **Overlap ω is `min(ω_out, ω_in)`** (column and row spaces), not column spaces alone. A conflict
+  then means both deltas read and write the same directions, and row-space leases give ω = 0
+  exactly, which the plan's lease test requires.
+- **The oracle expands around the naive `sum` merge**, not each task's own optimum. At a confident
+  optimum the gradient and Fisher are near zero and the quadratic model cannot see the loss rise;
+  that variant was tried first and was worse. The choice is confirmed once on probe data (never the
+  test set) and falls back to the reference if worse.
+- **Data-driven leases regularise by the branch's own energy scale** so sampling noise in the other
+  branch's near-zero directions cannot tilt the block.
+- **Tiny experiment design:** rotary positions; pretraining patterns that give the base model the
+  skills the adapters compose (copy, predecessor lookup, increment, carry-free digit sums), with a
+  higher learning rate for embeddings and MLPs; numbers written least-significant digit first;
+  adapters trained with 25% replay of the pretraining mix; batch 24 for pretraining. Without these
+  the base model could not support either adapter in the time budget (measured during design).
+- **Parallel processes:** the four adapter trainings run in separate single-threaded processes.
+  Each is deterministic; this only shortens the wall-clock time to fit the three-minute budget.
+- **Exact-match accuracy under teacher forcing**, which equals greedy decoding (tested) at the cost
+  of one forward pass.
+- **Extra modules:** `weave/rng.py` (the single seeded-randomness helper the plan requires) and
+  `weave/train.py` (the `weave.train.LeaseConstraint` import path the plan names). Extra dependency:
+  `pyyaml` for `suite.yaml`.
+
+## Toolkit and site
+
+- **CSP:** the meta tag omits `frame-ancestors`. Browsers ignore that directive in a `<meta>` tag
+  and log a console error, which would fail the required zero-console-errors test; the verbatim
+  worker cannot add response headers.
+- **Install instructions point at GitHub**, not PyPI: the package builds and passes `twine check`,
+  but no PyPI credentials were available, so nothing was uploaded.
+- **Process slip, fixed:** commit `feat: add subspace leases, lease-constrained training and
+  conflict forecast` went in while `scripts/check.sh` reported two ruff line-length errors (a pipe
+  hid the exit status). The next commit fixed them; since then every commit is made only when the
+  gate's own exit status is zero. History was not rewritten (no force pushes).
