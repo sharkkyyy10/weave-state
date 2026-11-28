@@ -419,3 +419,15 @@ footer {
   font-size: var(--t2);
   color: var(--indigo);
 }
+.bars .diagonal {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.bars .pt {
+  fill: var(--indigo-mark);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.bars .pt.chosen {
+  fill: var(--red);
+}

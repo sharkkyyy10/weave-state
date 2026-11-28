@@ -108,6 +108,20 @@
         </dl>
         <p id="lease-note"></p>
       </section>
+      <section id="oracle" aria-labelledby="oracle-h" hidden>
+        <h2 id="oracle-h">Merge oracle (experimental)</h2>
+        <p>
+          <code>weave oracle</code> predicts the post-merge loss of every (layer, strategy) pair from a second-order
+          Taylor estimate, <code>ΔL ≈ gᵀδ + ½ δᵀFδ</code>, with gradients and a diagonal Fisher from 32 probe batches
+          per task taken at the naive merge, picks a strategy per layer, and evaluates the choice once to confirm. It
+          builds on Fisher-weighted merging (<a href="https://arxiv.org/abs/2111.09832">Matena &amp; Raffel</a>),
+          TIES, DARE and OSRM. Points on the diagonal are perfectly predicted.
+        </p>
+        <div id="scatter"></div>
+        <p id="oracle-facts"></p>
+        <p class="source">Data: <a href="/data/experiment.json">experiment.json</a> (<code>oracle</code>).</p>
+      </section>
+
       <section id="prior-art" aria-labelledby="prior-h">
         <h2 id="prior-h">Prior art</h2>
         <p><strong>Close prior art exists: Weave-State builds on the work below, and its contribution is the

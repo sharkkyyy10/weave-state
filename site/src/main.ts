@@ -9,6 +9,7 @@ import { loadJson } from "./data";
 import { pct } from "./format";
 import { renderHeatmap } from "./heatmap";
 import { applyMotion } from "./motion";
+import { renderScatter } from "./scatter";
 
 applyMotion(document.documentElement, window.matchMedia("(prefers-reduced-motion: reduce)"));
 
@@ -37,7 +38,22 @@ loadJson<Experiment>("/data/experiment.json")
         `single-task accuracy with auto vs ${pct(naive.retained.reverse)} / ${pct(naive.retained.arith)} with naive sum.`;
     }
     byId("n-eval").textContent = String(exp.config.eval_batches * exp.config.eval_batch_size);
-    renderBars(byId("bars"), exp);
+    const moonshot =
+      Boolean(exp.oracle?.flag_on) || new URLSearchParams(location.search).get("moonshot") === "1";
+    renderBars(byId("bars"), exp, moonshot ? [] : ["oracle"]);
+    if (exp.oracle && moonshot) {
+      const o = exp.oracle;
+      byId("oracle").hidden = false;
+      renderScatter(byId("scatter"), o);
+      byId("oracle-facts").textContent =
+        `Runtime ${o.runtime_s.toFixed(1)} s (target < 30 s). Chosen merge vs best uniform strategy (${o.best_uniform.name}): ` +
+        `${o.gap_vs_best_uniform >= 0 ? "+" : ""}${pct(o.gap_vs_best_uniform)} loss (target within 2%). ` +
+        `Rank correlation of predicted and actual losses: ${o.spearman.toFixed(2)} (target ≥ 0.7). ` +
+        `Acceptance ${o.acceptance_met ? "met" : "not met"}, so the oracle is ${o.flag_on ? "on" : "off"} by default.` +
+        (o.confirmation.fell_back_to_reference
+          ? " Its one confirming evaluation rejected the choice and fell back to the naive sum."
+          : "");
+    }
     const lease = exp.leases;
     const leasedRow = rows.leased;
     if (lease && leasedRow) {

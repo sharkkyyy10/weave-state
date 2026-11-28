@@ -40,6 +40,20 @@ python scripts/readme_numbers.py         # copy the measured numbers into README
   task than the other. A lease controls which inputs an adapter reads; when no direction is quiet
   for the other task, some of its inputs still reach the leased adapter.
 
+## Merge oracle (moonshot)
+
+Gradients and a diagonal Fisher (per-example, estimated from 32 batch means of 16 examples) are
+collected for each task at the naive `sum` merge, and every (layer, strategy) pair's loss change is
+predicted with `g·δ + ½ F·δ²`. The per-layer greedy choice is evaluated once on probe batches (not
+the test set); if it is worse than the reference, the oracle falls back to it.
+
+Expanding at each task's own optimum was tried first and was worse: at a confident optimum the
+gradients and Fisher are nearly zero and the quadratic model cannot see the loss rising. Even at
+the naive merge, the deltas here are as large as the base weights, so the local model misranks
+strategies (see `oracle` in `experiment.json`). The acceptance checks are not met, so the oracle
+stays off by default (`MOONSHOT=1` or `?moonshot=1` on the site surfaces it). A unit test shows the
+predictions are exact when the loss is a diagonal quadratic.
+
 ## Reproducibility
 
 Every random draw goes through `weave.rng`; torch runs with `use_deterministic_algorithms(True)`

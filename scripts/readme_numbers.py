@@ -47,6 +47,8 @@ def render(exp: dict) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     for name, row in rows.items():
+        if name == "oracle" and not exp.get("oracle", {}).get("flag_on", False):
+            continue  # experimental; reported below until it meets its acceptance checks
         lines.append(
             f"| {LABELS.get(name, name)} | {pct(row['acc']['reverse'])} | {pct(row['acc']['arith'])} | "
             f"{pct(row['retained']['reverse'])} / {pct(row['retained']['arith'])} | {row['conflicts']} |"
@@ -62,6 +64,17 @@ def render(exp: dict) -> str:
             f"Leased rows are relative to the leased single adapters (reverse {s_rev}, arith {s_ari}). "
             f"Leases are disjoint to {cross} and the leased merge's largest overlap is ω = {omega}, "
             f"but the plan's {target} retention target is **{verdict}**.",
+        ]
+    orc = exp.get("oracle")
+    if orc:
+        state = "on" if orc["flag_on"] else "off"
+        verdict = "met" if orc["acceptance_met"] else "not met"
+        lines += [
+            "",
+            f"Merge oracle (moonshot, {state} by default): runtime {orc['runtime_s']:.1f} s (target < 30 s); "
+            f"its chosen merge's loss is {orc['gap_vs_best_uniform']:+.1%} vs the best uniform strategy "
+            f"(`{orc['best_uniform']['name']}`; target within 2%); Spearman of predicted vs actual loss "
+            f"{orc['spearman']:.2f} (target 0.7). Acceptance **{verdict}**.",
         ]
     lines += [
         "",

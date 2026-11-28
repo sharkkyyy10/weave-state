@@ -29,8 +29,9 @@ test("results chart and headline come from experiment.json", async ({ page }) =>
   const exp = await (await page.request.get("/data/experiment.json")).json();
   await page.goto("/");
   await expect(page.locator("#bars svg.bars")).toBeVisible();
-  // one hit target per (group, task): the "alone" group plus every strategy
-  await expect(page.locator("#bars .hit")).toHaveCount((exp.strategies.length + 1) * 2);
+  // one hit target per (group, task): the "alone" group plus every surfaced strategy
+  const shown = exp.strategies.filter((s: { name: string }) => s.name !== "oracle" || exp.oracle.flag_on);
+  await expect(page.locator("#bars .hit")).toHaveCount((shown.length + 1) * 2);
   const auto = exp.strategies.find((s: { name: string }) => s.name === "auto");
   await expect(page.locator("#headline")).toContainText(`${(auto.retained.reverse * 100).toFixed(1)}%`);
 });
@@ -56,4 +57,15 @@ test("lease facts are filled from experiment.json, including whether the target 
   await expect(page.locator("#lease-kept")).toContainText(
     `${(exp.leases.retained.reverse * 100).toFixed(1)}%`,
   );
+});
+
+test("the oracle follows the moonshot flag and its scatter renders on request", async ({ page }) => {
+  const exp = await (await page.request.get("/data/experiment.json")).json();
+  await page.goto("/");
+  if (exp.oracle.flag_on) await expect(page.locator("#oracle")).toBeVisible();
+  else await expect(page.locator("#oracle")).toBeHidden();
+  await page.goto("/?moonshot=1");
+  await expect(page.locator("#oracle")).toBeVisible();
+  await expect(page.locator("#scatter circle.pt")).toHaveCount(exp.oracle.points.length);
+  await expect(page.locator("#oracle-facts")).toContainText(exp.oracle.acceptance_met ? "met" : "not met");
 });

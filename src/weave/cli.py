@@ -619,3 +619,57 @@ def forecast_cmd(
             r.layer, f"{r.omega:.2f}", f"{r.omega_out:.2f}", f"{r.omega_in:.2f}", f"{r.pressure:.2f}"
         )
     console.print(table)
+
+
+def _moonshot_hidden() -> bool:
+    from weave.oracle import moonshot_enabled
+
+    return not moonshot_enabled()
+
+
+@app.command("oracle", hidden=_moonshot_hidden())
+@friendly
+def oracle_cmd(
+    rev: str = typer.Argument(..., help="Revision to merge into HEAD."),
+    probe_ours: str = typer.Option(..., "--probe-ours", help="module:function: HEAD's task gradients."),
+    probe_theirs: str = typer.Option(..., "--probe-theirs", help="module:function: REV's task gradients."),
+    batches: int = typer.Option(32, "--batches", help="Probe batches per task."),
+    batch_size: int = typer.Option(16, "--probe-batch-size", help="Examples per probe batch."),
+    apply: bool = typer.Option(False, "--apply", help="Stage the chosen merge (finish with `weave commit`)."),
+    device: str = typer.Option("cpu", help="Device passed to the probe functions."),
+) -> None:
+    """Predict post-merge loss per (layer, strategy) and pick a strategy per layer (experimental)."""
+    from rich.table import Table
+
+    from weave.adapter import Adapter
+    from weave.evaluate import resolve_entry
+    from weave.merge import merge_adapters
+    from weave.oracle import curvature, oracle
+
+    repo = Repo.find()
+    head = repo.head_commit()
+    if head is None:
+        raise WeaveError("HEAD has no commits yet")
+    other = repo.resolve(rev)
+    base_id = repo.merge_base(head, other)
+    base = repo.read_tree(repo.read_commit(base_id).tree) if base_id else Adapter()
+    ours, theirs = repo.adapter_at(head), repo.adapter_at(other)
+    reference = merge_adapters(ours, theirs, base, strategy="sum").adapter
+    curv = {}
+    for label, entry in (("ours", probe_ours), ("theirs", probe_theirs)):
+        fn = resolve_entry(entry, [Path.cwd(), repo.root])
+        curv[label] = curvature(fn(reference, device, batches), batch_size)  # type: ignore[call-arg,arg-type]
+    res = oracle(ours, theirs, curv, reference, base)
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    for col in ("layer", "choice", *[f"Δloss {s}" for s in res.candidates]):
+        table.add_column(col, justify="left" if col in ("layer", "choice") else "right")
+    for layer, choice in res.assignment.items():
+        cells = [f"{sum(res.table[layer][s].values()):+.3f}" for s in res.candidates]
+        table.add_row(layer, choice, *cells)
+    console.print(table)
+    total = sum(res.predicted_choice.values())
+    console.print(f"predicted change in summed task loss vs naive sum: {total:+.4f}")
+    if apply:
+        repo.write_index(repo.write_tree(res.adapter))
+        repo.set_merge_head(other)
+        console.print("chosen merge staged; record it with `weave commit -m ...`")

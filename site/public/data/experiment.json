@@ -38,12 +38,12 @@
     "system": "Linux"
   },
   "timing_s": {
-    "pretrain": 74.4,
+    "pretrain": 72.6,
     "forecast": 1.7,
     "leases": 0.4,
-    "adapters": 22.9,
-    "merge_and_eval": 5.5,
-    "total": 105.1
+    "adapters": 21.9,
+    "merge_and_eval": 10.9,
+    "total": 107.8
   },
   "base": {
     "skills_acc": {
@@ -188,6 +188,26 @@
         "arith": 0.4412
       },
       "max_omega": 2.8054031320147508e-15
+    },
+    {
+      "name": "oracle",
+      "acc": {
+        "reverse": 0.0,
+        "arith": 0.459
+      },
+      "loss": {
+        "reverse": 4.9022,
+        "arith": 0.729
+      },
+      "retained": {
+        "reverse": 0.0,
+        "arith": 0.4608
+      },
+      "delta": {
+        "reverse": -0.7656,
+        "arith": -0.5371
+      },
+      "conflicts": 0
     }
   ],
   "threshold_sweep": [
@@ -262,6 +282,82 @@
     },
     "target_retention": 0.95,
     "target_met": false
+  },
+  "oracle": {
+    "expansion_point": "sum",
+    "probe_batches": 32,
+    "candidates": [
+      "sum",
+      "ties",
+      "orthogonal",
+      "ours",
+      "theirs"
+    ],
+    "points": [
+      {
+        "strategy": "sum",
+        "predicted": 2.4993,
+        "actual": 2.4993
+      },
+      {
+        "strategy": "ties",
+        "predicted": 2.2335,
+        "actual": 4.511
+      },
+      {
+        "strategy": "orthogonal",
+        "predicted": 2.3481,
+        "actual": 2.9516
+      },
+      {
+        "strategy": "ours",
+        "predicted": 5.0235,
+        "actual": 11.2062
+      },
+      {
+        "strategy": "theirs",
+        "predicted": 2.1613,
+        "actual": 7.8451
+      }
+    ],
+    "assignment": {
+      "model.layers.0.attn.q": "ours",
+      "model.layers.0.attn.v": "sum",
+      "model.layers.0.mlp.up": "theirs",
+      "model.layers.1.attn.q": "theirs",
+      "model.layers.1.attn.v": "sum",
+      "model.layers.1.mlp.up": "orthogonal",
+      "model.layers.2.attn.q": "ours",
+      "model.layers.2.attn.v": "theirs",
+      "model.layers.2.mlp.up": "orthogonal",
+      "model.layers.3.attn.q": "ours",
+      "model.layers.3.attn.v": "theirs",
+      "model.layers.3.mlp.up": "ours"
+    },
+    "choice": {
+      "predicted": -1.2957,
+      "actual": 5.6312,
+      "acc": {
+        "reverse": 0.0,
+        "arith": 0.459
+      }
+    },
+    "confirmation": {
+      "on": "probe batches",
+      "choice_loss": 5.7327,
+      "reference_loss": 2.4718,
+      "fell_back_to_reference": true
+    },
+    "best_uniform": {
+      "name": "sum",
+      "actual": 2.4993
+    },
+    "gap_vs_best_uniform": 1.2531,
+    "within_2pct": false,
+    "spearman": 0.0,
+    "runtime_s": 2.6,
+    "acceptance_met": false,
+    "flag_on": false
   },
   "forecast": {
     "probe_batches": 32,

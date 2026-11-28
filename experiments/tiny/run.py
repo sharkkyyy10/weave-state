@@ -40,6 +40,7 @@ from weave.experiment import (
 from weave.forecast import forecast, gradient_subspaces
 from weave.lease import LeaseRegistry, max_cross_gram
 from weave.merge import merge_adapters
+from weave.oracle import CANDIDATES, MOONSHOT_DEFAULT, curvature, oracle
 
 SEED = SEED_DEFAULT
 FULL = {"pretrain_steps": 2000, "adapter_steps": 400, "eval_batches": 8, "eval_batch_size": 64}
@@ -195,6 +196,72 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             "max_omega": max_leased_omega,
         }
     )
+    # Merge oracle (moonshot): Taylor expansion around the naive sum merge.
+    t_or = time.perf_counter()
+    reference = merges["sum"].adapter
+    probe_sets = {task: task_batches(task, 8, 64, SEED, "probe") for task in TASKS}
+
+    def probe_total(adapter: Any) -> float:
+        return sum(evaluate(model, adapter, probe_sets[task])["loss"] for task in TASKS)
+
+    curv = {task: curvature(probe_gradients(model, reference, task, n_batches=32), 16) for task in TASKS}
+    orc = oracle(
+        adapters["reverse"], adapters["arith"], curv, reference, threshold=THRESHOLD, confirm=probe_total
+    )
+    choice_score = score(orc.choice)
+    oracle_runtime = time.perf_counter() - t_or
+    ref_test = {task: rows[0]["loss"][task] for task in TASKS}  # rows[0] is "sum", the reference
+    actual_uniform: dict[str, float] = {}
+    for name in CANDIDATES:
+        res = merges.get(name) or merge_adapters(
+            adapters["reverse"], adapters["arith"], strategy=name, threshold=THRESHOLD
+        )
+        sc = score(res.adapter)
+        actual_uniform[name] = sum(sc[task]["loss"] for task in TASKS)
+    actual_uniform["auto"] = sum(score(merges["auto"].adapter)[task]["loss"] for task in TASKS)
+    predicted_uniform = {
+        name: sum(ref_test[task] + orc.predicted_uniform[name][task] for task in TASKS) for name in CANDIDATES
+    }
+    choice_actual = sum(choice_score[task]["loss"] for task in TASKS)
+    choice_pred = sum(ref_test[task] + orc.predicted_choice[task] for task in TASKS)
+    best_name = min(actual_uniform, key=lambda k: actual_uniform[k])
+    rho = spearman([predicted_uniform[n] for n in CANDIDATES], [actual_uniform[n] for n in CANDIDATES])
+    within = choice_actual <= 1.02 * actual_uniform[best_name]
+    acc = {task: choice_score[task]["acc"] for task in TASKS}
+    rows.append(
+        {
+            "name": "oracle",
+            "acc": acc,
+            "loss": {task: choice_score[task]["loss"] for task in TASKS},
+            "retained": retained(acc),
+            "delta": {task: r4(acc[task] - own[task]) for task in TASKS},
+            "conflicts": 0,
+        }
+    )
+    oracle_block = {
+        "expansion_point": "sum",
+        "probe_batches": 32,
+        "candidates": list(CANDIDATES),
+        "points": [
+            {"strategy": n, "predicted": r4(predicted_uniform[n]), "actual": r4(actual_uniform[n])}
+            for n in CANDIDATES
+        ],
+        "assignment": orc.assignment,
+        "choice": {"predicted": r4(choice_pred), "actual": r4(choice_actual), "acc": acc},
+        "confirmation": {
+            "on": "probe batches",
+            "choice_loss": r4(orc.confirmed_loss or 0.0),
+            "reference_loss": r4(orc.reference_loss or 0.0),
+            "fell_back_to_reference": orc.fell_back,
+        },
+        "best_uniform": {"name": best_name, "actual": r4(actual_uniform[best_name])},
+        "gap_vs_best_uniform": r4(choice_actual / actual_uniform[best_name] - 1.0),
+        "within_2pct": within,
+        "spearman": r4(rho),
+        "runtime_s": round(oracle_runtime, 1),
+        "acceptance_met": bool(within and rho >= 0.7 and oracle_runtime < 30),
+        "flag_on": MOONSHOT_DEFAULT,
+    }
     sweep = []
     for th in SWEEP:
         res = merge_adapters(adapters["reverse"], adapters["arith"], strategy="auto", threshold=th)
@@ -271,6 +338,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             "target_retention": LEASE_TARGET,
             "target_met": all(v >= LEASE_TARGET for v in leased_retained.values()),
         },
+        "oracle": oracle_block,
         "forecast": {
             "probe_batches": 32,
             "rank": 8,

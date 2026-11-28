@@ -11,6 +11,19 @@ export interface StrategyRow {
   conflicts: number;
 }
 
+export interface OracleBlock {
+  points: { strategy: string; predicted: number; actual: number }[];
+  choice: { predicted: number; actual: number; acc: Record<Task, number> };
+  confirmation: { fell_back_to_reference: boolean };
+  best_uniform: { name: string; actual: number };
+  gap_vs_best_uniform: number;
+  within_2pct: boolean;
+  spearman: number;
+  runtime_s: number;
+  acceptance_met: boolean;
+  flag_on: boolean;
+}
+
 export interface Experiment {
   command: string;
   quick: boolean;
@@ -30,6 +43,7 @@ export interface Experiment {
     target_retention: number;
     target_met: boolean;
   };
+  oracle?: OracleBlock;
   forecast?: { probe_batches: number; spearman_vs_measured_omega: number; top_layer: string };
 }
 

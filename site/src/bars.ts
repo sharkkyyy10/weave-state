@@ -36,8 +36,8 @@ function barPath(x: number, y: number, w: number, h: number): string {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-export function renderBars(root: HTMLElement, exp: Experiment): void {
-  const data = groups(exp);
+export function renderBars(root: HTMLElement, exp: Experiment, hide: readonly string[] = []): void {
+  const data = groups(exp).filter((g) => !hide.includes(g.name));
   const W = 720;
   const H = 320;
   const m = { top: 24, right: 16, bottom: 56, left: 56 };
@@ -140,7 +140,7 @@ export function renderBars(root: HTMLElement, exp: Experiment): void {
     head.append(th);
   }
   const body = table.createTBody();
-  for (const s of exp.strategies) {
+  for (const s of exp.strategies.filter((x) => !hide.includes(x.name))) {
     const r = body.insertRow();
     for (const v of [
       s.name,

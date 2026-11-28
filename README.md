@@ -21,5 +21,7 @@ Single-task accuracy: reverse 76.6%, arith 99.6% (exact match on 512 held-out ex
 
 Leased rows are relative to the leased single adapters (reverse 79.9%, arith 95.7%). Leases are disjoint to 2e-16 and the leased merge's largest overlap is ω = 3e-15, but the plan's 95% retention target is **not met**.
 
-Source: `site/public/data/experiment.json` (python experiments/tiny/run.py, seed 7, torch 2.15.0+cpu, full run 105 s on CPU).
+Merge oracle (moonshot, off by default): runtime 2.6 s (target < 30 s); its chosen merge's loss is +125.3% vs the best uniform strategy (`sum`; target within 2%); Spearman of predicted vs actual loss 0.00 (target 0.7). Acceptance **not met**.
+
+Source: `site/public/data/experiment.json` (python experiments/tiny/run.py, seed 7, torch 2.15.0+cpu, full run 108 s on CPU).
 <!-- results:end -->
