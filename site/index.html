@@ -17,10 +17,135 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="hero">
+      <svg class="braid" viewBox="0 0 640 160" role="img" aria-labelledby="braid-title">
+        <title id="braid-title">Two threads, indigo and red, braid into one</title>
+        <path class="thread thread-a" d="M0,40 C80,40 120,120 200,120 S320,40 400,80 S520,80 640,80" />
+        <path class="thread thread-b" d="M0,120 C80,120 120,40 200,40 S320,120 400,80 S520,80 640,80" />
+      </svg>
+      <div class="hero-text">
+        <p class="eyebrow">Weave-State</p>
+        <h1>Git semantics for weights, including the conflicts.</h1>
+        <p class="lede">
+          Version control for LoRA adapters: <code>commit</code>, <code>branch</code>, <code>diff</code>,
+          <code>merge</code>, <code>bisect</code> and <code>blame</code>, applied to weight deltas. Two adapters that
+          read and write the same directions in the same layer produce a merge conflict, reported per layer the way git
+          reports conflicting lines.
+        </p>
+        <p class="actions">
+          <a class="button" href="#install">Install</a>
+          <a class="button ghost" href="https://github.com/sharkkyyy10/weave-state">Source on GitHub</a>
+        </p>
+      </div>
+    </header>
     <main id="main">
-      <h1>Weave-State</h1>
-      <p>Git semantics for weights, including the conflicts.</p>
+      <section id="how" aria-labelledby="how-h">
+        <h2 id="how-h">How it works</h2>
+        <ol class="steps">
+          <li><strong>Content-addressed store.</strong> Each layer's <code>(A, B, alpha)</code> is a zstd-compressed
+            safetensors blob named by the SHA-256 of its bytes; commits, branches and HEAD work like git's.</li>
+          <li><strong>Subspace diff.</strong> For every layer Weave-State takes the SVD of both deltas
+            <code>ΔW = (alpha/r)·B·A</code> in factored form and measures the principal angles between the spaces each
+            delta writes to (columns) and reads from (rows). Overlap <code>ω</code> is the mean squared cosine, taking
+            the smaller of the two; <code>ω = 0</code> is orthogonal, <code>ω = 1</code> is the same subspace.</li>
+          <li><strong>Three-way merge.</strong> Side deltas are taken against the merge base. A layer changed on one
+            side is taken unchanged; a layer changed on both sides is a conflict when <code>ω ≥ 0.5</code> and both
+            changes are significant, and gets a per-layer strategy: <code>sum</code>, <code>ours</code>,
+            <code>theirs</code>, <code>orthogonal</code> or <code>ties</code>.</li>
+          <li><strong>Numbers with every merge.</strong> Both parents' evaluation suites run on the result, and
+            <code>bisect</code> and <code>blame</code> reuse the same suites, cached per adapter state.</li>
+        </ol>
+      </section>
+
+      <section id="walkthrough" aria-labelledby="walk-h">
+        <h2 id="walk-h">A real session</h2>
+        <p>Recorded by <code>scripts/walkthrough.py</code> on the tiny experiment's two adapters. Nothing is edited.</p>
+        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1) -->
+        <section class="scroll" aria-label="Terminal transcript" tabindex="0">
+          <pre class="terminal" id="terminal">Loading…</pre>
+        </section>
+      </section>
+
+      <section id="conflicts" aria-labelledby="conf-h">
+        <h2 id="conf-h">Conflict map</h2>
+        <p>
+          Every adapter-target layer of the tiny model, merging the <em>reverse</em> adapter with the <em>arith</em>
+          adapter. Hover a row for the principal angles; select a layer for the strategy and what it costs.
+        </p>
+        <div class="figure">
+          <div id="heatmap" class="heatmap-host">Loading…</div>
+          <aside id="layer-details" class="details" aria-live="polite" hidden></aside>
+        </div>
+        <p class="legend-ramp"><span>ω = 0</span><span class="ramp" aria-hidden="true"></span><span>ω = 1</span></p>
+        <p class="source">Data: <a href="/data/conflicts.json">conflicts.json</a>, written by
+          <code>python experiments/tiny/run.py</code>.</p>
+      </section>
+
+      <section id="results" aria-labelledby="res-h">
+        <h2 id="res-h">Results</h2>
+        <p id="headline" class="headline">Loading…</p>
+        <div id="bars"></div>
+        <p class="source">Exact-match accuracy on <span id="n-eval">512</span> held-out examples per task. Data:
+          <a href="/data/experiment.json">experiment.json</a>.</p>
+      </section>
+
+      <section id="prior-art" aria-labelledby="prior-h">
+        <h2 id="prior-h">Prior art</h2>
+        <p><strong>Close prior art exists: Weave-State builds on the work below, and its contribution is the
+          combination, version control with per-layer conflict reports around existing merge algorithms, not a new
+          merging technique.</strong></p>
+        <ul class="prior">
+          <li><a href="https://arxiv.org/abs/2306.04529">Git-Theta</a> (Kandpal et al., ICML 2023): a git extension for
+            model checkpoints with merges, low-rank update tracking and diffs. The version-control precedent.</li>
+          <li><a href="https://arxiv.org/abs/2505.22934">OSRM</a> (Zhang &amp; Zhou, ACL 2025): constrains the LoRA
+            subspace before fine-tuning so merges interfere less.</li>
+          <li><a href="https://arxiv.org/abs/2310.14152">O-LoRA</a>,
+            <a href="https://arxiv.org/abs/2607.16252">SOS-LoRA</a> and
+            <a href="https://arxiv.org/abs/2505.18640">ThanoRA</a>: orthogonal-subspace training.</li>
+          <li><a href="https://arxiv.org/abs/2212.04089">Task arithmetic</a>,
+            <a href="https://arxiv.org/abs/2306.01708">TIES-merging</a> and
+            <a href="https://arxiv.org/abs/2311.03099">DARE</a>: merge algorithms. Weave-State is the version-control
+            system around algorithms like these.</li>
+        </ul>
+      </section>
+
+      <section id="limits" aria-labelledby="lim-h">
+        <h2 id="lim-h">Honest limits</h2>
+        <ul>
+          <li>The tiny model is a controlled testbed (4 layers, width 128, synthetic tasks). Results on large models
+            must be measured, not assumed from it.</li>
+          <li>On it, weight-space overlap stays below the conflict threshold in every layer, yet every merge strategy
+            loses most of both tasks. Low <code>ω</code> means the deltas use different directions; it does not prove
+            the merged model behaves well, because each adapter still acts on the other task's inputs. That is why
+            every merge also runs both evaluation suites.</li>
+          <li>Determinism is bit-for-bit on one platform; across CPUs and torch versions accuracies can move by a few
+            examples.</li>
+        </ul>
+      </section>
+
+      <section id="install" aria-labelledby="inst-h">
+        <h2 id="inst-h">Install</h2>
+        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1) -->
+        <section class="scroll" aria-label="Install commands" tabindex="0">
+          <pre class="terminal small"><code>pip install "git+https://github.com/sharkkyyy10/weave-state"   # Python 3.11+, CPU torch is enough
+weave init
+weave add adapter_model.safetensors --config adapter_config.json
+weave commit -m "first adapter" --eval suite.yaml
+weave branch arith &amp;&amp; weave checkout arith
+weave merge main --strategy auto</code></pre>
+        </section>
+      </section>
+
+      <section id="privacy" aria-labelledby="priv-h">
+        <h2 id="priv-h">Privacy</h2>
+        <p>Weave-State runs entirely on your machine and sends nothing anywhere. This site is static: no cookies, no
+          analytics, no third-party scripts or fonts; it only fetches its own result files.</p>
+      </section>
     </main>
+    <footer>
+      <p>MIT licensed · <a href="https://github.com/sharkkyyy10/weave-state">github.com/sharkkyyy10/weave-state</a></p>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

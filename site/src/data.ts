@@ -1,0 +1,51 @@
+/** Shapes of the committed result files in public/data/. */
+export type Task = "reverse" | "arith";
+export const TASKS: readonly Task[] = ["reverse", "arith"];
+
+export interface StrategyRow {
+  name: string;
+  acc: Record<Task, number>;
+  loss: Record<Task, number>;
+  retained: Record<Task, number>;
+  delta?: Record<Task, number>;
+  conflicts: number;
+}
+
+export interface Experiment {
+  command: string;
+  quick: boolean;
+  seeds: { base: number };
+  config: { eval_batches: number; eval_batch_size: number; conflict_threshold: number };
+  platform: { torch: string; python: string };
+  timing_s: { total: number };
+  single: Record<Task, Record<Task, { acc: number; loss: number }>>;
+  strategies: StrategyRow[];
+}
+
+export interface LayerRow {
+  layer: string;
+  omega: number;
+  omega_out: number;
+  omega_in: number;
+  iota: number;
+  vec_cos: number;
+  cos_out: number[];
+  cos_in: number[];
+  status: string;
+  strategy: string;
+  energy_lost: number;
+  norm_reverse: number;
+  norm_arith: number;
+}
+
+export interface Conflicts {
+  threshold: number;
+  pair: [string, string];
+  layers: LayerRow[];
+}
+
+export async function loadJson<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return (await res.json()) as T;
+}

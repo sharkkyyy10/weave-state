@@ -1,0 +1,43 @@
+$ weave add reverse.safetensors --config reverse.json
+staged 12 layers (12 in index)
+
+$ weave commit -m 'reverse adapter' --eval suite.yaml
+  arith/acc                    0.0000
+  arith/loss                   11.0994
+  reverse/acc                  0.7656
+  reverse/loss                 0.1068
+  threshold failed: arith/acc = 0.0000, expected >= 0.5
+[main 3d25ff8dca] reverse adapter
+
+$ weave checkout arith
+on branch arith
+
+$ weave commit -m 'arith adapter' --eval suite.yaml
+  arith/acc                    0.9961
+  arith/loss                   0.0041
+  reverse/acc                  0.0000
+  reverse/loss                 7.8410
+  threshold failed: reverse/acc = 0.0000, expected >= 0.5
+[arith 1411036c1c] arith adapter
+
+$ weave merge arith
+layer                  overlap  interference  status  strategy  energy lost
+model.layers.0.attn.q     0.04          0.00  auto    sum
+model.layers.0.attn.v     0.05          0.00  auto    sum
+model.layers.0.mlp.up     0.02          0.00  auto    sum
+model.layers.1.attn.q     0.03          0.00  auto    sum
+model.layers.1.attn.v     0.05          0.00  auto    sum
+model.layers.1.mlp.up     0.04          0.00  auto    sum
+model.layers.2.attn.q     0.05          0.00  auto    sum
+model.layers.2.attn.v     0.10          0.00  auto    sum
+model.layers.2.mlp.up     0.06          0.00  auto    sum
+model.layers.3.attn.q     0.04          0.00  auto    sum
+model.layers.3.attn.v     0.03          0.00  auto    sum
+model.layers.3.mlp.up     0.10          0.00  auto    sum
+0 conflicting layers of 12 merged
+metric        merged  Δ vs ours  Δ vs theirs
+arith/acc     0.1133    +0.1133      -0.8828
+arith/loss    1.5912    -9.5083      +1.5870
+reverse/acc   0.1133    -0.6523      +0.1133
+reverse/loss  0.9081    +0.8014      -6.9329
+[main 15714d427b] merge arith into main

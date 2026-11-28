@@ -520,3 +520,7 @@ def blame_cmd(
         c = repo.read_commit(result.origin)
         top = result.groups[0].group
         console.print(f"{top}: drop first appears in [yellow]{short(result.origin)}[/] {escape(c.message)}")
+
+
+if __name__ == "__main__":
+    app()
