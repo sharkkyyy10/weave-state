@@ -27,6 +27,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.1847,
+      "forecast_omega": 0.1754,
+      "forecast_score": 0.0832,
       "norm_reverse": 6.8651,
       "norm_arith": 5.7953
     },
@@ -56,6 +58,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.1532,
+      "forecast_omega": 0.2065,
+      "forecast_score": 0.1655,
       "norm_reverse": 3.8841,
       "norm_arith": 3.0364
     },
@@ -87,6 +91,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.1003,
+      "forecast_omega": 0.1713,
+      "forecast_score": 0.0967,
       "norm_reverse": 17.9055,
       "norm_arith": 12.8403
     },
@@ -112,6 +118,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.1433,
+      "forecast_omega": 0.2738,
+      "forecast_score": 0.1352,
       "norm_reverse": 14.9394,
       "norm_arith": 6.6664
     },
@@ -137,6 +145,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.1919,
+      "forecast_omega": 0.3909,
+      "forecast_score": 0.161,
       "norm_reverse": 9.4188,
       "norm_arith": 6.4027
     },
@@ -162,6 +172,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.104,
+      "forecast_omega": 0.2138,
+      "forecast_score": 0.0413,
       "norm_reverse": 18.5525,
       "norm_arith": 22.0606
     },
@@ -183,6 +195,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.2978,
+      "forecast_omega": 0.3494,
+      "forecast_score": 0.0402,
       "norm_reverse": 19.4172,
       "norm_arith": 7.087
     },
@@ -208,6 +222,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.279,
+      "forecast_omega": 0.4652,
+      "forecast_score": 0.0965,
       "norm_reverse": 14.6451,
       "norm_arith": 4.5963
     },
@@ -229,6 +245,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.2684,
+      "forecast_omega": 0.4672,
+      "forecast_score": 0.0411,
       "norm_reverse": 19.5988,
       "norm_arith": 14.9077
     },
@@ -250,6 +268,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.2083,
+      "forecast_omega": 0.5181,
+      "forecast_score": 0.0288,
       "norm_reverse": 18.0727,
       "norm_arith": 8.8487
     },
@@ -271,6 +291,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.2874,
+      "forecast_omega": 0.4524,
+      "forecast_score": 0.0764,
       "norm_reverse": 15.9223,
       "norm_arith": 7.705
     },
@@ -292,6 +314,8 @@
       "status": "auto",
       "strategy": "sum",
       "energy_lost": 0.2385,
+      "forecast_omega": 0.4761,
+      "forecast_score": 0.0627,
       "norm_reverse": 14.8124,
       "norm_arith": 14.6761
     }

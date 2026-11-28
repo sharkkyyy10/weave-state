@@ -20,6 +20,17 @@ export interface Experiment {
   timing_s: { total: number };
   single: Record<Task, Record<Task, { acc: number; loss: number }>>;
   strategies: StrategyRow[];
+  leases?: {
+    order: string[];
+    ranks: Record<string, number>;
+    max_cross_gram: number;
+    max_merged_omega: number;
+    single: Record<Task, number>;
+    retained: Record<Task, number>;
+    target_retention: number;
+    target_met: boolean;
+  };
+  forecast?: { probe_batches: number; spearman_vs_measured_omega: number; top_layer: string };
 }
 
 export interface LayerRow {
@@ -34,6 +45,7 @@ export interface LayerRow {
   status: string;
   strategy: string;
   energy_lost: number;
+  forecast_omega: number;
   norm_reverse: number;
   norm_arith: number;
 }

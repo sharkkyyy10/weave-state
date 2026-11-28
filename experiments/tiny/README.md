@@ -25,6 +25,21 @@ python scripts/readme_numbers.py         # copy the measured numbers into README
 - **Merges:** `sum`, `ties`, `orthogonal` and `auto` at the default conflict threshold 0.5, plus an
   `auto` threshold sweep that is reported but never used for the headline.
 
+## Leases and forecast
+
+- **Forecast** (before any adapter is trained): gradients of each task's loss with respect to every
+  target weight on 32 probe batches; rank-8 gradient subspaces; per-layer `omega`, compared with the
+  overlap measured after training.
+- **Leases:** data-driven from the base model's activations on each task's probe batches. `arith`
+  leases 8 read directions per layer first, then `reverse` leases 64 of the remaining 120 (reverse
+  needs far more read directions; with 32 or fewer its adapter barely learns). Both leased adapters
+  train with `LeaseConstraint`, then merge with `auto`.
+- **Why leases fall short of the plan's 95% target here:** in layer 0 the two tasks' inputs are
+  cleanly separable (letters vs digits), but from block 1 on, the 128-wide residual stream carries
+  both tasks in nearly every direction: at most 2 directions per layer carry 100x more energy for one
+  task than the other. A lease controls which inputs an adapter reads; when no direction is quiet
+  for the other task, some of its inputs still reach the leased adapter.
+
 ## Reproducibility
 
 Every random draw goes through `weave.rng`; torch runs with `use_deterministic_algorithms(True)`

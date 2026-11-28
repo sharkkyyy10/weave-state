@@ -531,3 +531,23 @@ def validate_results(experiment: dict[str, object], conflicts: dict[str, object]
     if "threshold" not in conflicts:
         problems.append("conflicts.json: threshold missing")
     return problems
+
+
+def probe_gradients(
+    model: TinyLM,
+    adapter: Adapter | None,
+    task: str,
+    n_batches: int = 32,
+    batch_size: int = 16,
+    seed: int = 7,
+) -> dict[str, list[torch.Tensor]]:
+    """Per-batch loss gradients for every target weight, for :mod:`weave.forecast`."""
+    from weave.forecast import collect_gradients
+
+    weights = {name: layer.base.weight for name, layer in model.targets().items()}
+    batches = task_batches(task, n_batches, batch_size, seed, "probe")
+    model.apply_adapter(adapter)
+    try:
+        return collect_gradients(weights, batches, lambda b: masked_loss(model(b.inputs), b))
+    finally:
+        model.apply_adapter(None)

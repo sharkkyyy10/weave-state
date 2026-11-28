@@ -524,3 +524,98 @@ def blame_cmd(
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("lease")
+@friendly
+def lease_cmd(
+    branch: str | None = typer.Argument(None, help="Branch to lease directions for."),
+    rank: int = typer.Option(8, "--rank", help="Input directions per layer."),
+    source: Path | None = typer.Option(None, "--from", help="Adapter whose layers to lease (default HEAD)."),
+    samples: Path | None = typer.Option(
+        None, "--samples", help="Activation samples, safetensors keys 'branch::layer' -> (n, in)."
+    ),
+    seed: int = typer.Option(0, "--seed", help="Seed for a new registry's random directions."),
+    list_all: bool = typer.Option(False, "--list", help="Show the registry."),
+    release: bool = typer.Option(False, "--release", help="Give the branch's lease back."),
+    export_to: Path | None = typer.Option(None, "--export", help="Write the branch's bases to a file."),
+) -> None:
+    """Reserve disjoint input subspaces per layer so parallel branches merge conflict-free."""
+    import torch
+    from safetensors.torch import load_file, save_file
+
+    from weave.lease import LeaseError, LeaseRegistry
+
+    repo = Repo.find()
+    reg = LeaseRegistry.load(repo.dir, seed=seed)
+    try:
+        if list_all or branch is None:
+            if not reg.leases:
+                console.print("no leases")
+            for name, info in sorted(reg.leases.items(), key=lambda kv: kv[1]["order"]):
+                kind = "data-driven" if info["data_driven"] else "seeded"
+                console.print(f"{name:<20} rank {info['rank']:<4} {len(info['layers'])} layers  {kind}")
+            return
+        if release:
+            reg.release(branch)
+            console.print(f"released lease of {branch}")
+            return
+        if export_to is not None:
+            save_file({k: v.float().contiguous() for k, v in reg.basis(branch).items()}, str(export_to))
+            console.print(f"wrote {export_to}")
+            return
+        adapter = load_adapter(source) if source is not None else repo.adapter_at("HEAD")
+        layers = {n: adapter[n].in_features for n in adapter.names()}
+        data: dict[str, dict[str, torch.Tensor]] | None = None
+        if samples is not None:
+            data = {}
+            for key, value in load_file(str(samples)).items():
+                b, _, layer = key.partition("::")
+                data.setdefault(b, {})[layer] = value
+        bases = reg.lease(branch, rank, layers, data)
+    except LeaseError as exc:
+        raise WeaveError(str(exc)) from exc
+    console.print(f"leased {rank} directions in each of {len(bases)} layers to {branch}")
+
+
+@app.command("forecast")
+@friendly
+def forecast_cmd(
+    branch_a: str = typer.Argument(..., help="First branch."),
+    branch_b: str = typer.Argument(..., help="Second branch."),
+    probe_a: str = typer.Option(..., "--probe-a", help="module:function giving branch A's probe gradients."),
+    probe_b: str = typer.Option(..., "--probe-b", help="module:function giving branch B's probe gradients."),
+    batches: int = typer.Option(32, "--batches", help="Probe batches per branch."),
+    rank: int = typer.Option(8, "--rank", help="Gradient-subspace rank per layer."),
+    device: str = typer.Option("cpu", help="Device passed to the probe functions."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Forecast per-layer conflict between two branches from gradient subspaces."""
+    import json
+
+    from rich.table import Table
+
+    from weave.adapter import Adapter
+    from weave.evaluate import resolve_entry
+    from weave.forecast import forecast, gradient_subspaces
+
+    repo = Repo.find()
+    subs = []
+    for branch, entry in ((branch_a, probe_a), (branch_b, probe_b)):
+        cid = repo.branch_commit(branch)
+        adapter = repo.read_tree(repo.read_commit(cid).tree) if cid else Adapter()
+        fn = resolve_entry(entry, [Path.cwd(), repo.root])
+        grads = fn(adapter, device, batches)  # type: ignore[call-arg]
+        subs.append(gradient_subspaces(grads, rank))  # type: ignore[arg-type]
+    rows = forecast(subs[0], subs[1])
+    if as_json:
+        typer.echo(json.dumps([r.to_json() for r in rows], indent=2))
+        return
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    for col in ("layer", "forecast ω", "write", "read", "pressure"):
+        table.add_column(col, justify="left" if col == "layer" else "right")
+    for r in rows:
+        table.add_row(
+            r.layer, f"{r.omega:.2f}", f"{r.omega_out:.2f}", f"{r.omega_in:.2f}", f"{r.pressure:.2f}"
+        )
+    console.print(table)

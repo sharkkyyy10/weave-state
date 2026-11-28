@@ -32,6 +32,7 @@ export function renderDetails(target: HTMLElement, row: LayerRow, threshold: num
     ["Write-space overlap ω_out", row.omega_out.toFixed(3)],
     ["Read-space overlap ω_in", row.omega_in.toFixed(3)],
     ["Interference ι", row.iota.toFixed(3)],
+    ["Forecast ω (gradients, before training)", row.forecast_omega.toFixed(3)],
     ["Energy orthogonal would discard", pct(row.energy_lost)],
     ["|ΔW| reverse / arith", `${row.norm_reverse.toFixed(2)} / ${row.norm_arith.toFixed(2)}`],
   ];
@@ -51,7 +52,7 @@ export function renderHeatmap(root: HTMLElement, details: HTMLElement, data: Con
     ),
   );
   const head = el("tr");
-  for (const h of ["Layer", "Overlap ω", "Interference ι", "Status"])
+  for (const h of ["Layer", "Overlap ω", "Interference ι", "Forecast ω", "Status"])
     head.append(el("th", { scope: "col" }, h));
   const thead = el("thead");
   thead.append(head);
@@ -80,7 +81,7 @@ export function renderHeatmap(root: HTMLElement, details: HTMLElement, data: Con
     th.append(button);
     const status = el("td", { class: `status status-${row.status === "CONFLICT" ? "conflict" : "auto"}` });
     status.append(el("span", { class: "dot", "aria-hidden": "true" }), document.createTextNode(row.status));
-    tr.append(th, valueCell(row.omega), valueCell(row.iota), status);
+    tr.append(th, valueCell(row.omega), valueCell(row.iota), valueCell(row.forecast_omega), status);
     const show = (): void => {
       tip.textContent = `${row.layer} · write angles ${fmtAngles(row.cos_out)} · read angles ${fmtAngles(row.cos_in)}`;
       tip.hidden = false;

@@ -90,6 +90,24 @@
           <a href="/data/experiment.json">experiment.json</a>.</p>
       </section>
 
+      <section id="leases" aria-labelledby="lease-h">
+        <h2 id="lease-h">Subspace leases and forecasts</h2>
+        <p>
+          <code>weave lease &lt;branch&gt; --rank r</code> reserves an orthonormal block of input directions per layer
+          for that branch's LoRA <code>A</code> matrices, Gram–Schmidt orthogonal to every block already leased.
+          Training through <code>weave.train.LeaseConstraint</code> keeps <code>A = Ã·QQᵀ</code> inside the block, so
+          leased branches merge with zero overlap by construction. With activation samples the blocks are chosen
+          from data, OSRM-style. <code>weave forecast A B</code> compares gradient subspaces on 32 probe batches
+          before training, so teams see collisions before spending compute.
+        </p>
+        <dl class="facts" id="lease-facts">
+          <div><dt>Largest overlap after a leased merge</dt><dd id="lease-omega">…</dd></div>
+          <div><dt>Leased merge accuracy (reverse / arith)</dt><dd id="lease-acc">…</dd></div>
+          <div><dt>Kept of the leased single adapters</dt><dd id="lease-kept">…</dd></div>
+          <div><dt>The plan's target</dt><dd id="lease-target">…</dd></div>
+        </dl>
+        <p id="lease-note"></p>
+      </section>
       <section id="prior-art" aria-labelledby="prior-h">
         <h2 id="prior-h">Prior art</h2>
         <p><strong>Close prior art exists: Weave-State builds on the work below, and its contribution is the
@@ -119,6 +137,9 @@
             loses most of both tasks. Low <code>ω</code> means the deltas use different directions; it does not prove
             the merged model behaves well, because each adapter still acts on the other task's inputs. That is why
             every merge also runs both evaluation suites.</li>
+          <li>Leases make overlap exactly zero, but they constrain only which inputs an adapter reads. From the second
+            block on, this 128-wide model's activations for the two tasks share almost every direction, so leased
+            merges keep about half of each task, not the 95% the plan targeted.</li>
           <li>Determinism is bit-for-bit on one platform; across CPUs and torch versions accuracies can move by a few
             examples.</li>
         </ul>

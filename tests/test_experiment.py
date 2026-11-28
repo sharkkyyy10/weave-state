@@ -131,3 +131,26 @@ def test_validator_rejects_bad_files() -> None:
     assert validate_results({}, {})
     bad = {"strategies": [{"name": "x", "acc": {"reverse": 2.0, "arith": 0.1}, "loss": {}, "retained": {}}]}
     assert validate_results(bad, {"threshold": 0.5, "layers": [{"layer": "x"}]})
+
+
+def test_committed_leased_merge_is_conflict_free_and_beats_naive_sum() -> None:
+    exp = json.loads((DATA / "experiment.json").read_text())
+    rows = {r["name"]: r for r in exp["strategies"]}
+    leased, naive = rows["leased"], rows["sum"]
+    lease = exp["leases"]
+    assert lease["max_cross_gram"] < 1e-6  # disjoint bases
+    assert leased["max_omega"] < 1e-4 and leased["conflicts"] == 0
+    for task in ("reverse", "arith"):
+        assert leased["acc"][task] > naive["acc"][task]
+    # The plan's 95% retention target is recorded, measured and published, met or not.
+    assert lease["target_retention"] == 0.95
+    assert lease["target_met"] == all(v >= 0.95 for v in lease["retained"].values())
+    print(f"leased retention (vs leased single adapters): {lease['retained']}")
+
+
+def test_committed_forecast_is_recorded() -> None:
+    exp = json.loads((DATA / "experiment.json").read_text())
+    conflicts = json.loads((DATA / "conflicts.json").read_text())
+    assert exp["forecast"]["probe_batches"] == 32
+    assert all("forecast_omega" in layer for layer in conflicts["layers"])
+    assert -1.0 <= exp["forecast"]["spearman_vs_measured_omega"] <= 1.0

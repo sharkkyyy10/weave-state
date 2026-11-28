@@ -17,6 +17,9 @@ Single-task accuracy: reverse 76.6%, arith 99.6% (exact match on 512 held-out ex
 | `ties` | 0.0% | 3.5% | 0.0% / 3.5% | 0 |
 | `orthogonal` | 26.0% | 9.0% | 33.9% / 9.0% | 0 |
 | `auto` (default) | 11.3% | 11.3% | 14.8% / 11.4% | 0 |
+| `leased` (subspace leases + `auto`) | 42.4% | 44.0% | 53.0% / 45.9% | 0 |
 
-Source: `site/public/data/experiment.json` (python experiments/tiny/run.py, seed 7, torch 2.15.0+cpu, full run 99 s on CPU).
+Leased rows are relative to the leased single adapters (reverse 79.9%, arith 95.7%). Leases are disjoint to 2e-16 and the leased merge's largest overlap is ω = 3e-15, but the plan's 95% retention target is **not met**.
+
+Source: `site/public/data/experiment.json` (python experiments/tiny/run.py, seed 7, torch 2.15.0+cpu, full run 105 s on CPU).
 <!-- results:end -->

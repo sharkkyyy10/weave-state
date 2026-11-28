@@ -34,3 +34,15 @@ def eval_reverse(adapter: Adapter, device: str) -> dict[str, float]:
 
 def eval_arith(adapter: Adapter, device: str) -> dict[str, float]:
     return _eval("arith", adapter)
+
+
+def probe_reverse(adapter: Adapter, device: str, batches: int) -> dict[str, list[torch.Tensor]]:
+    from weave.experiment import probe_gradients
+
+    return probe_gradients(base_model(), adapter, "reverse", n_batches=batches)
+
+
+def probe_arith(adapter: Adapter, device: str, batches: int) -> dict[str, list[torch.Tensor]]:
+    from weave.experiment import probe_gradients
+
+    return probe_gradients(base_model(), adapter, "arith", n_batches=batches)

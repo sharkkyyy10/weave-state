@@ -38,8 +38,15 @@ export function luminance(hex: string): number {
   return 0.2126 * Number(lin[0]) + 0.7152 * Number(lin[1]) + 0.0722 * Number(lin[2]);
 }
 
+/** WCAG contrast ratio between two colours. */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Whichever text ink (dark or white) has the higher contrast on ``background``. */
 export function inkOn(background: string): string {
-  return luminance(background) > 0.35 ? "#1F2440" : "#FFFFFF";
+  return contrast(background, "#000000") >= contrast(background, "#FFFFFF") ? "#000000" : "#FFFFFF";
 }
 
 /** Clean tick values from 0 to max (inclusive). */

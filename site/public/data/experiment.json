@@ -38,10 +38,12 @@
     "system": "Linux"
   },
   "timing_s": {
-    "pretrain": 74.6,
-    "adapters": 19.5,
-    "merge_and_eval": 4.3,
-    "total": 98.6
+    "pretrain": 74.4,
+    "forecast": 1.7,
+    "leases": 0.4,
+    "adapters": 22.9,
+    "merge_and_eval": 5.5,
+    "total": 105.1
   },
   "base": {
     "skills_acc": {
@@ -157,6 +159,35 @@
         "arith": -0.8828
       },
       "conflicts": 0
+    },
+    {
+      "name": "leased",
+      "acc": {
+        "reverse": 0.4238,
+        "arith": 0.4395
+      },
+      "loss": {
+        "reverse": 0.3199,
+        "arith": 0.6711
+      },
+      "retained": {
+        "reverse": 0.5305,
+        "arith": 0.4592
+      },
+      "delta": {
+        "reverse": -0.375,
+        "arith": -0.5175
+      },
+      "conflicts": 0,
+      "single": {
+        "reverse": 0.7988,
+        "arith": 0.957
+      },
+      "retained_vs_unleased": {
+        "reverse": 0.5536,
+        "arith": 0.4412
+      },
+      "max_omega": 2.8054031320147508e-15
     }
   ],
   "threshold_sweep": [
@@ -208,5 +239,34 @@
         "arith": 0.1353
       }
     }
-  ]
+  ],
+  "leases": {
+    "order": [
+      "arith",
+      "reverse"
+    ],
+    "ranks": {
+      "arith": 8,
+      "reverse": 64
+    },
+    "data_driven": true,
+    "max_cross_gram": 1.7835872821628273e-16,
+    "max_merged_omega": 2.8054031320147508e-15,
+    "single": {
+      "reverse": 0.7988,
+      "arith": 0.957
+    },
+    "retained": {
+      "reverse": 0.5305,
+      "arith": 0.4592
+    },
+    "target_retention": 0.95,
+    "target_met": false
+  },
+  "forecast": {
+    "probe_batches": 32,
+    "rank": 8,
+    "spearman_vs_measured_omega": 0.4965,
+    "top_layer": "model.layers.0.attn.v"
+  }
 }

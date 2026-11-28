@@ -15,6 +15,7 @@ import json
 import multiprocessing as mp
 import platform
 import sys
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -27,13 +28,17 @@ from weave.experiment import (
     TASKS,
     AdapterJob,
     adapter_from_payload,
+    capture_inputs,
     deterministic,
     evaluate,
     pretrain,
+    probe_gradients,
     run_adapter_job,
     task_batches,
     validate_results,
 )
+from weave.forecast import forecast, gradient_subspaces
+from weave.lease import LeaseRegistry, max_cross_gram
 from weave.merge import merge_adapters
 
 SEED = SEED_DEFAULT
@@ -42,12 +47,40 @@ QUICK = {"pretrain_steps": 200, "adapter_steps": 40, "eval_batches": 2, "eval_ba
 STRATEGIES = ("sum", "ties", "orthogonal", "auto")
 THRESHOLD = 0.5
 SWEEP = (0.5, 0.25, 0.1, 0.05)
+# Lease order and size per branch. arith's adapter fits in 8 read directions per layer; reverse
+# needs many more (see experiments/tiny/README.md), so it leases 64 of the 120 left.
+LEASES = (("arith", 8), ("reverse", 64))
+LEASE_TARGET = 0.95
 CACHE = Path(__file__).resolve().parent / ".cache"
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def r4(x: float) -> float:
     return round(float(x), 4)
+
+
+def spearman(a: list[float], b: list[float]) -> float:
+    """Spearman rank correlation (average ranks for ties)."""
+
+    def ranks(v: list[float]) -> list[float]:
+        order = sorted(range(len(v)), key=lambda i: v[i])
+        out = [0.0] * len(v)
+        i = 0
+        while i < len(order):
+            j = i
+            while j + 1 < len(order) and v[order[j + 1]] == v[order[i]]:
+                j += 1
+            for k in range(i, j + 1):
+                out[order[k]] = (i + j) / 2
+            i = j + 1
+        return out
+
+    ra, rb = ranks(a), ranks(b)
+    ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
+    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb, strict=True))
+    va = sum((x - ma) ** 2 for x in ra) ** 0.5
+    vb = sum((y - mb) ** 2 for y in rb) ** 0.5
+    return cov / (va * vb) if va > 0 and vb > 0 else 0.0
 
 
 def main(argv: list[str] | None = None) -> dict[str, Any]:
@@ -70,9 +103,38 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     base_skills = {k: r4(evaluate(model, None, b)["acc"]) for k, b in probes.items()}
     log(f"base model trained: {base_skills}")
 
+    # Forecast before any adapter is trained: gradient subspaces on 32 probe batches per task.
+    t = time.perf_counter()
+    grad_subs = {
+        task: gradient_subspaces(probe_gradients(model, None, task, n_batches=32), 8) for task in TASKS
+    }
+    fc_rows = forecast(grad_subs["reverse"], grad_subs["arith"])
+    timing["forecast"] = time.perf_counter() - t
+
+    # Data-driven leases from the base model's activations on each task's probe batches.
+    t = time.perf_counter()
+    samples = {task: capture_inputs(model, task_batches(task, 8, 16, SEED, "probe")) for task in TASKS}
+    layer_dims = {n: m.base.in_features for n, m in model.targets().items()}
+    with tempfile.TemporaryDirectory() as lease_dir:
+        registry = LeaseRegistry.load(lease_dir, seed=SEED)
+        bases = {branch: registry.lease(branch, rank, layer_dims, samples) for branch, rank in LEASES}
+    cross = max_cross_gram(bases)
+    timing["leases"] = time.perf_counter() - t
+
     t = time.perf_counter()
     state = {k: v.clone() for k, v in model.state_dict().items()}
     jobs = [AdapterJob(task, task, SEED, cfg["adapter_steps"], state) for task in TASKS]
+    jobs += [
+        AdapterJob(
+            f"leased-{task}",
+            task,
+            SEED,
+            cfg["adapter_steps"],
+            state,
+            {k: v.float() for k, v in bases[task].items()},
+        )
+        for task in TASKS
+    ]
     with ProcessPoolExecutor(max_workers=max(1, args.workers), mp_context=mp.get_context("spawn")) as pool:
         adapters = {name: adapter_from_payload(payload) for name, payload in pool.map(run_adapter_job, jobs)}
     timing["adapters"] = time.perf_counter() - t
@@ -109,6 +171,30 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
                 "conflicts": res.conflict_count,
             }
         )
+    # Leased adapters, merged with the default strategy.
+    leased_single = {task: score(adapters[f"leased-{task}"])[task]["acc"] for task in TASKS}
+    leased = merge_adapters(
+        adapters["leased-reverse"], adapters["leased-arith"], strategy="auto", threshold=THRESHOLD
+    )
+    s = score(leased.adapter)
+    acc = {task: s[task]["acc"] for task in TASKS}
+    leased_retained = {
+        task: r4(acc[task] / leased_single[task]) if leased_single[task] > 0 else 0.0 for task in TASKS
+    }
+    max_leased_omega = max((r.overlap for r in leased.rows), default=0.0)
+    rows.append(
+        {
+            "name": "leased",
+            "acc": acc,
+            "loss": {task: s[task]["loss"] for task in TASKS},
+            "retained": leased_retained,
+            "delta": {task: r4(acc[task] - leased_single[task]) for task in TASKS},
+            "conflicts": leased.conflict_count,
+            "single": leased_single,
+            "retained_vs_unleased": retained(acc),
+            "max_omega": max_leased_omega,
+        }
+    )
     sweep = []
     for th in SWEEP:
         res = merge_adapters(adapters["reverse"], adapters["arith"], strategy="auto", threshold=th)
@@ -123,6 +209,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     by_layer = {r.layer: r for r in auto.rows}
     # Energy the orthogonal strategy discards in each layer (shown on the site).
     ortho_lost = {r.layer: r.energy_lost for r in merges["orthogonal"].rows}
+    fc_by_layer = {r.layer: r for r in fc_rows}
     layers = []
     for c in auto.conflicts:
         cmp = c.comparison
@@ -140,6 +227,8 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
                 "status": str(c.status),
                 "strategy": row.strategy if row else "—",
                 "energy_lost": r4(ortho_lost.get(c.layer, 0.0)),
+                "forecast_omega": r4(fc_by_layer[c.layer].omega) if c.layer in fc_by_layer else 0.0,
+                "forecast_score": r4(fc_by_layer[c.layer].score) if c.layer in fc_by_layer else 0.0,
                 "norm_reverse": r4(c.norm_ours),
                 "norm_arith": r4(c.norm_theirs),
             }
@@ -171,6 +260,28 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         "single": single,
         "strategies": rows,
         "threshold_sweep": sweep,
+        "leases": {
+            "order": [b for b, _ in LEASES],
+            "ranks": dict(LEASES),
+            "data_driven": True,
+            "max_cross_gram": cross,
+            "max_merged_omega": max_leased_omega,
+            "single": leased_single,
+            "retained": leased_retained,
+            "target_retention": LEASE_TARGET,
+            "target_met": all(v >= LEASE_TARGET for v in leased_retained.values()),
+        },
+        "forecast": {
+            "probe_batches": 32,
+            "rank": 8,
+            "spearman_vs_measured_omega": r4(
+                spearman(
+                    [r.omega for r in sorted(fc_rows, key=lambda r: r.layer)],
+                    [c.overlap for c in sorted(auto.conflicts, key=lambda c: c.layer)],
+                )
+            ),
+            "top_layer": fc_rows[0].layer,
+        },
     }
     conflicts = {"threshold": THRESHOLD, "pair": ["reverse", "arith"], "layers": layers}
     problems = validate_results(experiment, conflicts)
@@ -182,8 +293,8 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
 
         CACHE.mkdir(parents=True, exist_ok=True)
         torch.save(state, CACHE / "base.pt")
-        for task in TASKS:
-            save_adapter(adapters[task], CACHE / f"{task}.safetensors", CACHE / f"{task}.json")
+        for name, adapter in adapters.items():
+            save_adapter(adapter, CACHE / f"{name}.safetensors", CACHE / f"{name}.json")
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "experiment.json").write_text(json.dumps(experiment, indent=2) + "\n")
     (args.out / "conflicts.json").write_text(json.dumps(conflicts, indent=2) + "\n")

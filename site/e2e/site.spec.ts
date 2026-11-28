@@ -46,3 +46,14 @@ test("layout holds at 360px wide", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("lease facts are filled from experiment.json, including whether the target was met", async ({
+  page,
+}) => {
+  const exp = await (await page.request.get("/data/experiment.json")).json();
+  await page.goto("/");
+  await expect(page.locator("#lease-target")).toContainText(exp.leases.target_met ? "met" : "not met");
+  await expect(page.locator("#lease-kept")).toContainText(
+    `${(exp.leases.retained.reverse * 100).toFixed(1)}%`,
+  );
+});

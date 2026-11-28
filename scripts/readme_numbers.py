@@ -26,8 +26,8 @@ LABELS = {
 }
 
 
-def pct(x: float) -> str:
-    return f"{100 * x:.1f}%"
+def pct(x: float, digits: int = 1) -> str:
+    return f"{100 * x:.{digits}f}%"
 
 
 def render(exp: dict) -> str:
@@ -51,6 +51,16 @@ def render(exp: dict) -> str:
             f"| {LABELS.get(name, name)} | {pct(row['acc']['reverse'])} | {pct(row['acc']['arith'])} | "
             f"{pct(row['retained']['reverse'])} / {pct(row['retained']['arith'])} | {row['conflicts']} |"
         )
+    lease = exp.get("leases")
+    if lease:
+        verdict = "met" if lease["target_met"] else "not met"
+        lines += [
+            "",
+            f"Leased rows are relative to the leased single adapters (reverse {pct(lease['single']['reverse'])}, "
+            f"arith {pct(lease['single']['arith'])}). Leases are disjoint to {lease['max_cross_gram']:.0e} and the "
+            f"leased merge's largest overlap is ω = {lease['max_merged_omega']:.0e}, but the plan's "
+            f"{pct(lease['target_retention'], 0)} retention target is **{verdict}**.",
+        ]
     lines += [
         "",
         f"Source: `site/public/data/experiment.json` ({exp['command']}, seed {exp['seeds']['base']}, "
