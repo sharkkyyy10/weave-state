@@ -54,12 +54,14 @@ def render(exp: dict) -> str:
     lease = exp.get("leases")
     if lease:
         verdict = "met" if lease["target_met"] else "not met"
+        s_rev, s_ari = pct(lease["single"]["reverse"]), pct(lease["single"]["arith"])
+        cross, omega = f"{lease['max_cross_gram']:.0e}", f"{lease['max_merged_omega']:.0e}"
+        target = pct(lease["target_retention"], 0)
         lines += [
             "",
-            f"Leased rows are relative to the leased single adapters (reverse {pct(lease['single']['reverse'])}, "
-            f"arith {pct(lease['single']['arith'])}). Leases are disjoint to {lease['max_cross_gram']:.0e} and the "
-            f"leased merge's largest overlap is ω = {lease['max_merged_omega']:.0e}, but the plan's "
-            f"{pct(lease['target_retention'], 0)} retention target is **{verdict}**.",
+            f"Leased rows are relative to the leased single adapters (reverse {s_rev}, arith {s_ari}). "
+            f"Leases are disjoint to {cross} and the leased merge's largest overlap is ω = {omega}, "
+            f"but the plan's {target} retention target is **{verdict}**.",
         ]
     lines += [
         "",
