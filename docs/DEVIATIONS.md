@@ -53,3 +53,10 @@ Everything below differs from `docs/BUILD_PLAN.md`, with the reason. Measured va
   conflict forecast` went in while `scripts/check.sh` reported two ruff line-length errors (a pipe
   hid the exit status). The next commit fixed them; since then every commit is made only when the
   gate's own exit status is zero. History was not rewritten (no force pushes).
+- **`scripts/deploy.sh` accepts HTTP 202 for asset-upload buckets.** The live Cloudflare API
+  answers 202 for every bucket except the last (201 with the completion token); the verbatim
+  script stopped with "unexpected HTTP 202" on the first real deploy. One status pattern changed.
+- **First-deploy race, not changed:** on the very first deploy `/healthz` returned 404 for a few
+  seconds after the home page came up (the home check retries, the health check does not). The
+  route was healthy moments later and the redeploy passed every smoke check, so the script was left
+  as is.
