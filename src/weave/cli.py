@@ -673,3 +673,23 @@ def oracle_cmd(
         repo.write_index(repo.write_tree(res.adapter))
         repo.set_merge_head(other)
         console.print("chosen merge staged; record it with `weave commit -m ...`")
+
+
+@app.command("fsck")
+@friendly
+def fsck_cmd(
+    no_leases: bool = typer.Option(False, "--no-leases", help="Skip the lease disjointness check."),
+) -> None:
+    """Verify every object, commit, ref and lease; exit 1 if the repository is damaged."""
+    from weave.fsck import fsck
+
+    report = fsck(Repo.find(), check_leases=not no_leases)
+    for w in report.warnings:
+        console.print(f"[yellow]warning:[/] {escape(w)}")
+    for e in report.errors:
+        console.print(f"[bold red]error:[/] {escape(e)}")
+    console.print(
+        f"checked {report.objects} objects and {report.commits} commits: {'ok' if report.ok else 'DAMAGED'}"
+    )
+    if not report.ok:
+        raise typer.Exit(1)
