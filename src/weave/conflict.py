@@ -17,6 +17,7 @@ TOLERANCE = 1e-9
 
 class Status(StrEnum):
     CONFLICT = "CONFLICT"
+    SEMANTIC = "SEMANTIC"  # merges cleanly in weight space, predicted to break behavior
     AUTO = "auto"
     OURS_ONLY = "ours-only"
     THEIRS_ONLY = "theirs-only"

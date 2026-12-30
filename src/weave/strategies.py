@@ -13,11 +13,22 @@ from dataclasses import dataclass
 
 import torch
 
+from weave.profile import LayerProfile
 from weave.subspace import DTYPE, Factored
 
-STRATEGIES = ("sum", "ours", "theirs", "orthogonal", "ties")
+STRATEGIES = ("sum", "ours", "theirs", "orthogonal", "ties", "regmean")
 CHOICES = (*STRATEGIES, "auto")
 TIES_DENSITY = 0.2
+REGMEAN_RIDGE = 0.05  # in units of the mean eigenvalue of the (trace-normalised) input moments
+
+
+@dataclass(frozen=True)
+class LayerContext:
+    """Per-layer extras some strategies need: behavior profiles and the ours/theirs balance."""
+
+    ours: LayerProfile | None = None
+    theirs: LayerProfile | None = None
+    balance: float = 0.5  # weight of ours in regmean; theirs gets 1 - balance
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,33 @@ def merge_ties(ours: Factored, theirs: Factored) -> StrategyOutcome:
     return StrategyOutcome(Factored.from_dense(ties_dense([ours.dense(), theirs.dense()])))
 
 
+def _unit_trace(a: torch.Tensor) -> torch.Tensor:
+    tr = float(torch.trace(a))
+    return a * (a.shape[0] / tr) if tr > 0 else a
+
+
+def merge_regmean(ours: Factored, theirs: Factored, ctx: LayerContext | None) -> StrategyOutcome:
+    """RegMean (Jin et al., ICLR 2023) on deltas, with a balance weight.
+
+    Minimises ``b·|(δW - δW_o) X_oᵀ|² + (1-b)·|(δW - δW_t) X_tᵀ|²``: the merged layer should answer
+    each side's own inputs the way that side's delta did. Closed form, kept factored:
+    ``δW = (b δW_o Â_o + (1-b) δW_t Â_t)(b Â_o + (1-b) Â_t + λI)⁻¹`` with trace-normalised input
+    moments ``Â``. Where the two sides' inputs do not overlap each delta is kept whole; where they
+    do, the balance decides whose behavior wins.
+    """
+    if ctx is None or ctx.ours is None or ctx.theirs is None:
+        raise ValueError("regmean needs behavior profiles for both sides (see `weave profile`)")
+    b = ctx.balance
+    if not 0.0 < b < 1.0:
+        raise ValueError(f"balance must be strictly between 0 and 1, got {b}")
+    ao, at = _unit_trace(ctx.ours.A.to(DTYPE)), _unit_trace(ctx.theirs.A.to(DTYPE))
+    dim = ao.shape[0]
+    m = torch.linalg.inv(b * ao + (1 - b) * at + REGMEAN_RIDGE * torch.eye(dim, dtype=DTYPE))
+    left = torch.cat([b * ours.L, (1 - b) * theirs.L], 1)
+    right = torch.cat([ours.R @ ao @ m, theirs.R @ at @ m], 0)
+    return StrategyOutcome(Factored(left, right))
+
+
 REGISTRY: dict[str, Callable[[Factored, Factored], StrategyOutcome]] = {
     "sum": merge_sum,
     "ours": merge_ours,
@@ -91,7 +129,9 @@ REGISTRY: dict[str, Callable[[Factored, Factored], StrategyOutcome]] = {
 }
 
 
-def apply(name: str, ours: Factored, theirs: Factored) -> StrategyOutcome:
+def apply(name: str, ours: Factored, theirs: Factored, ctx: LayerContext | None = None) -> StrategyOutcome:
+    if name == "regmean":
+        return merge_regmean(ours, theirs, ctx)
     try:
         fn = REGISTRY[name]
     except KeyError:

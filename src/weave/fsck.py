@@ -135,6 +135,23 @@ def fsck(repo: Repo, check_leases: bool = True) -> FsckReport:
     if unused:
         rep.warnings.append(f"{len(unused)} object(s) not referenced by any reachable commit or the index")
 
+    profdir = repo.dir / "profiles"
+    for path in sorted(profdir.glob("*.safetensors")) if profdir.exists() else []:
+        if path.stem not in commits:
+            rep.warnings.append(f"profile {path.name} belongs to no known commit")
+            continue
+        tree = commits[path.stem].tree
+        try:
+            from weave.profile import Profile
+
+            prof = Profile.load(path)
+        except (OSError, ValueError) as exc:
+            rep.errors.append(f"profile {path.stem[:10]}: unreadable ({exc})")
+            continue
+        missing = set(tree) - set(prof.layers)
+        if missing:
+            rep.errors.append(f"profile {path.stem[:10]}: does not cover {len(missing)} layer(s)")
+
     if check_leases and (repo.dir / "leases.json").exists():
         from weave.lease import LeaseError, LeaseRegistry, max_cross_gram
 

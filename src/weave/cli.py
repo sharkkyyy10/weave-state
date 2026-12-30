@@ -6,7 +6,7 @@ import datetime as dt
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
-from typing import ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 import typer
 from rich.console import Console
@@ -266,7 +266,9 @@ def diff(
 
 
 def _status_style(status: str) -> str:
-    return "[bold red]CONFLICT[/]" if status == "CONFLICT" else status
+    if status == "CONFLICT":
+        return "[bold red]CONFLICT[/]"
+    return "[bold magenta]SEMANTIC[/]" if status == "SEMANTIC" else status
 
 
 def _evaluate_suites(
@@ -307,8 +309,20 @@ def merge(
     eval_suite: Path | None = typer.Option(None, "--eval", help="Extra suite to evaluate the result with."),
     device: str = typer.Option("cpu", help="Device passed to evaluation entry points."),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+    balance: str = typer.Option(
+        "0.5", "--balance", help="Weight of HEAD's behavior in regmean (0..1), or 'auto' to calibrate."
+    ),
+    balance_metric: str = typer.Option("acc", "--balance-metric", help="Suite metric 'auto' keeps most of."),
+    balance_suite: Path | None = typer.Option(
+        None, "--balance-suite", help="Validation suite for --balance auto (default: the parents' suites)."
+    ),
+    use_profiles: bool = typer.Option(True, "--profiles/--no-profiles", help="Use stored behavior profiles."),
 ) -> None:
-    """Merge REV into HEAD with per-layer conflict detection, then evaluate both parents' suites."""
+    """Merge REV into HEAD with per-layer conflict detection, then evaluate both parents' suites.
+
+    With behavior profiles for both sides (`weave profile`), layers that merge cleanly in weight
+    space but carry most of the predicted behavioral damage are reported as SEMANTIC conflicts.
+    """
     import json
 
     from rich.table import Table
@@ -339,25 +353,72 @@ def merge(
     base_id = repo.merge_base(head, other)
     base = repo.read_tree(repo.read_commit(base_id).tree) if base_id else Adapter()
     ours_c, theirs_c = repo.read_commit(head), repo.read_commit(other)
-    result = merge_adapters(
-        repo.read_tree(ours_c.tree),
-        repo.read_tree(theirs_c.tree),
-        base,
-        strategy=strategy,
-        layer_strategies=overrides,
-        threshold=conflict_threshold,
-        max_rank=max_rank,
-    )
+    profiles = None
+    if use_profiles:
+        p_ours, p_theirs = repo.read_profile(head), repo.read_profile(other)
+        if p_ours is not None and p_theirs is not None:
+            profiles = (p_ours, p_theirs)
+    needs_profiles = strategy == "regmean" or any(s == "regmean" for _, s in overrides)
+    if needs_profiles and profiles is None:
+        raise WeaveError("regmean needs behavior profiles for both sides: run `weave profile` on each")
     suites = [repo.root / c.suite for c in (ours_c, theirs_c) if c.suite]
     if eval_suite is not None:
         suites.append(eval_suite)
     unique = list(dict.fromkeys(p.resolve() for p in suites))
+    ours_ad, theirs_ad = repo.read_tree(ours_c.tree), repo.read_tree(theirs_c.tree)
+
+    def do_merge(b: float) -> Any:
+        try:
+            return merge_adapters(
+                ours_ad,
+                theirs_ad,
+                base,
+                strategy=strategy,
+                layer_strategies=overrides,
+                threshold=conflict_threshold,
+                max_rank=max_rank,
+                profiles=profiles,
+                balance=b,
+            )
+        except ValueError as exc:
+            raise WeaveError(str(exc)) from exc
+
+    calibration: list[Any] = []
+    if balance == "auto":
+        from weave.merge import calibrate_balance
+
+        cal_suites = [balance_suite.resolve()] if balance_suite is not None else unique
+        if not cal_suites:
+            raise WeaveError(
+                "--balance auto needs evaluation suites (commit with --eval, or --balance-suite)"
+            )
+        targets = {
+            k: max(ours_c.metrics.get(k, 0.0), theirs_c.metrics.get(k, 0.0))
+            for k in set(ours_c.metrics) | set(theirs_c.metrics)
+            if k.endswith(f"/{balance_metric}") or k == balance_metric
+        }
+        targets = {k: v for k, v in targets.items() if v > 0}
+        if not targets:
+            raise WeaveError(f"no parent reports a positive {balance_metric!r} to calibrate against")
+        chosen_b, calibration = calibrate_balance(
+            lambda b: _evaluate_suites(repo, cal_suites, do_merge(b).adapter, device)[0], targets
+        )
+    else:
+        try:
+            chosen_b = float(balance)
+        except ValueError as exc:
+            raise WeaveError(f"--balance must be a number in (0, 1) or 'auto', got {balance!r}") from exc
+        if not 0.0 < chosen_b < 1.0:
+            raise WeaveError(f"--balance must be strictly between 0 and 1, got {chosen_b}")
+    result = do_merge(chosen_b)
     metrics, suite_rel = _evaluate_suites(repo, unique, result.adapter, device)
 
     if as_json:
         payload = {
             "base": base_id,
             "rows": [r.to_json() for r in result.rows],
+            "balance": chosen_b,
+            "semantic": result.semantic_count,
             "metrics": metrics,
             "parents": {"ours": ours_c.metrics, "theirs": theirs_c.metrics},
         }
@@ -371,10 +432,12 @@ def merge(
             ("status", "left"),
             ("strategy", "left"),
             ("energy lost", "right"),
+            *([("crosstalk", "right")] if profiles else []),
         ):
             table.add_column(col, justify=just)  # type: ignore[arg-type]
         for r in result.rows:
             lost = f"{r.energy_lost:.1%}" if r.strategy == "orthogonal" else ""
+            extra = [f"{r.crosstalk:.2e}"] if profiles else []
             table.add_row(
                 r.layer,
                 f"{r.overlap:.2f}",
@@ -382,9 +445,16 @@ def merge(
                 _status_style(r.status),
                 r.strategy,
                 lost,
+                *extra,
             )
         console.print(table)
-        console.print(f"{result.conflict_count} conflicting layers of {len(result.rows)} merged")
+        summary = f"{result.conflict_count} conflicting layers of {len(result.rows)} merged"
+        if profiles:
+            summary += f", {result.semantic_count} semantic conflicts (crosstalk predicted from profiles)"
+        console.print(summary)
+        if calibration:
+            trials = ", ".join(f"{t.balance:.1f}→{t.score:.2f}" for t in calibration)
+            console.print(f"balance calibrated to {chosen_b:.1f} (worst-task retention: {trials})")
         if metrics:
             mt = Table(box=None, header_style="bold", pad_edge=False)
             for col in ("metric", "merged", "Δ vs ours", "Δ vs theirs"):
@@ -693,3 +763,31 @@ def fsck_cmd(
     )
     if not report.ok:
         raise typer.Exit(1)
+
+
+@app.command("profile")
+@friendly
+def profile_cmd(
+    rev: str = typer.Argument("HEAD", help="Commit to profile."),
+    probe: str = typer.Option(..., "--probe", help="module:function(adapter, device, batches) -> Profile."),
+    batches: int = typer.Option(16, "--batches", help="Probe batches."),
+    device: str = typer.Option("cpu", help="Device passed to the probe function."),
+) -> None:
+    """Store a behavior profile (K-FAC factors per layer) for a commit, used to find semantic conflicts."""
+    from weave.evaluate import resolve_entry
+    from weave.profile import Profile
+
+    repo = Repo.find()
+    cid = repo.resolve(rev)
+    fn = resolve_entry(probe, [Path.cwd(), repo.root])
+    prof = fn(repo.adapter_at(cid), device, batches)  # type: ignore[call-arg]
+    if not isinstance(prof, Profile):
+        raise WeaveError(f"{probe} must return a weave.profile.Profile")
+    missing = sorted(set(repo.read_commit(cid).tree) - set(prof.layers))
+    if missing:
+        raise WeaveError(f"profile does not cover {len(missing)} layer(s), e.g. {missing[0]}")
+    prof.meta.setdefault("probe", probe)
+    path = repo.write_profile(cid, prof)
+    console.print(
+        f"profiled {short(cid)}: {len(prof.layers)} layers, {prof.batches} batches -> {_rel(repo, path)}"
+    )

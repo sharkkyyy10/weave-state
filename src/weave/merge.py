@@ -9,8 +9,9 @@ takes a file changed on one side. Layers changed on both sides are classified by
 
 from __future__ import annotations
 
+import dataclasses
 import fnmatch
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -18,7 +19,9 @@ import torch
 
 from weave.adapter import Adapter, LoraLayer
 from weave.conflict import DEFAULT_SIGNIFICANCE, DEFAULT_THRESHOLD, LayerConflict, Status, analyze
-from weave.strategies import CHOICES, apply
+from weave.profile import Profile
+from weave.semantic import DEFAULT_SHARE, Crosstalk, crosstalk, semantic_layers
+from weave.strategies import CHOICES, LayerContext, apply
 from weave.subspace import Factored
 
 DEFAULT_MAX_RANK = 64
@@ -34,6 +37,7 @@ class MergeRow:
     energy_lost: float
     truncation_error: float
     rank: int
+    crosstalk: float = 0.0  # predicted loss increase across both tasks (needs profiles)
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
@@ -44,10 +48,15 @@ class MergeResult:
     adapter: Adapter
     rows: list[MergeRow]
     conflicts: list[LayerConflict]
+    crosstalk: dict[str, Crosstalk] = dataclasses.field(default_factory=dict)
 
     @property
     def conflict_count(self) -> int:
         return sum(r.status == Status.CONFLICT for r in self.rows)
+
+    @property
+    def semantic_count(self) -> int:
+        return sum(r.status == Status.SEMANTIC for r in self.rows)
 
 
 def parse_layer_strategies(specs: Sequence[str]) -> list[tuple[str, str]]:
@@ -70,7 +79,9 @@ def choose_strategy(layer: str, status: Status, default: str, overrides: Sequenc
             name = strategy
             break
     if name == "auto":
-        return "orthogonal" if status is Status.CONFLICT else "sum"
+        if status is Status.CONFLICT:
+            return "orthogonal"
+        return "regmean" if status is Status.SEMANTIC else "sum"
     return name
 
 
@@ -122,12 +133,26 @@ def merge_adapters(
     threshold: float = DEFAULT_THRESHOLD,
     significance: float = DEFAULT_SIGNIFICANCE,
     max_rank: int = DEFAULT_MAX_RANK,
+    profiles: tuple[Profile, Profile] | None = None,
+    balance: float = 0.5,
+    semantic_share: float = DEFAULT_SHARE,
 ) -> MergeResult:
+    """Merge ``theirs`` into ``ours``. With ``profiles`` (ours', theirs'), layers that merge cleanly
+    in weight space but carry most of the predicted behavioral damage are marked SEMANTIC, and
+    ``auto`` resolves them with ``regmean`` at ``balance`` (the weight of ours)."""
     if strategy not in CHOICES:
         raise ValueError(f"unknown strategy {strategy!r} (choose from {', '.join(CHOICES)})")
     base = base or Adapter()
     d_ours, d_theirs = side_deltas(ours, base), side_deltas(theirs, base)
     conflicts = analyze(d_ours, d_theirs, threshold=threshold, significance=significance)
+    talk: dict[str, Crosstalk] = {}
+    if profiles is not None:
+        talk = crosstalk(d_ours, d_theirs, profiles[0], profiles[1])
+        clean = {c.layer for c in conflicts if c.status is Status.AUTO}
+        flagged = semantic_layers(talk, clean, share=semantic_share)
+        conflicts = [
+            dataclasses.replace(c, status=Status.SEMANTIC) if c.layer in flagged else c for c in conflicts
+        ]
     layers: dict[str, LoraLayer] = {n: base[n] for n in base.names()}
     rows: list[MergeRow] = []
     for c in conflicts:
@@ -166,7 +191,12 @@ def merge_adapters(
                 MergeRow(name, str(c.status), c.overlap, c.interference, chosen, 0.0, 0.0, _rank(src, name))
             )
             continue
-        outcome = apply(chosen, d_ours[name], d_theirs[name])
+        ctx = LayerContext(
+            ours=profiles[0].layers.get(name) if profiles else None,
+            theirs=profiles[1].layers.get(name) if profiles else None,
+            balance=balance,
+        )
+        outcome = apply(chosen, d_ours[name], d_theirs[name], ctx)
         merged = outcome.delta
         if name in base:
             merged = merged + Factored.from_layer(base[name])
@@ -176,10 +206,21 @@ def merge_adapters(
         layers[name] = layer
         rows.append(
             MergeRow(
-                name, str(c.status), c.overlap, c.interference, chosen, outcome.energy_lost, err, layer.rank
+                name,
+                str(c.status),
+                c.overlap,
+                c.interference,
+                chosen,
+                outcome.energy_lost,
+                err,
+                layer.rank,
+                talk[name].total if name in talk else 0.0,
             )
         )
-    return MergeResult(adapter=Adapter(dict(sorted(layers.items()))), rows=rows, conflicts=conflicts)
+    rows = [dataclasses.replace(r, crosstalk=talk[r.layer].total) if r.layer in talk else r for r in rows]
+    return MergeResult(
+        adapter=Adapter(dict(sorted(layers.items()))), rows=rows, conflicts=conflicts, crosstalk=talk
+    )
 
 
 def _rank(adapter: Adapter, name: str) -> int:
@@ -195,3 +236,38 @@ def _same(a: LoraLayer, b: LoraLayer) -> bool:
         and torch.equal(a.A, b.A)
         and torch.equal(a.B, b.B)
     )
+
+
+BALANCE_GRID = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+
+
+@dataclass(frozen=True)
+class BalanceTrial:
+    balance: float
+    metrics: dict[str, float]
+    score: float  # the worst ratio of a metric to its target
+
+
+def calibrate_balance(
+    evaluate: Callable[[float], Mapping[str, float]],
+    targets: Mapping[str, float],
+    grid: Sequence[float] = BALANCE_GRID,
+) -> tuple[float, list[BalanceTrial]]:
+    """Pick the balance whose merge keeps the most of the worst-off task.
+
+    ``evaluate(b)`` returns metrics (higher is better) of the merge at balance ``b``; ``targets``
+    maps each metric to the value it should keep (each parent's own number). The score of a
+    balance is ``min_k metrics[k] / targets[k]``; ties go to the balance nearest 0.5. Evaluate on
+    validation data, never on the data the result will be reported on.
+    """
+    if not targets:
+        raise ValueError("no target metrics to calibrate against")
+    trials = []
+    for b in grid:
+        if not 0.0 < b < 1.0:
+            raise ValueError(f"balance must be strictly between 0 and 1, got {b}")
+        m = dict(evaluate(b))
+        ratios = [m[k] / t if t > 0 else (1.0 if m[k] >= t else 0.0) for k, t in targets.items()]
+        trials.append(BalanceTrial(b, m, min(ratios)))
+    best = max(trials, key=lambda tr: (tr.score, -abs(tr.balance - 0.5)))
+    return best.balance, trials

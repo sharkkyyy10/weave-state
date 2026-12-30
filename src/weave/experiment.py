@@ -32,6 +32,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from weave.adapter import Adapter, LoraLayer
+from weave.profile import Profile
 from weave.rng import derive_seed, rng
 
 PAD, BOS, EOS, EQ, PLUS, REV, ADD, COPY, SUCC, SUM1, DSUM, PRED = range(12)
@@ -549,5 +550,26 @@ def probe_gradients(
     model.apply_adapter(adapter)
     try:
         return collect_gradients(weights, batches, lambda b: masked_loss(model(b.inputs), b))
+    finally:
+        model.apply_adapter(None)
+
+
+def profile_task(
+    model: TinyLM,
+    adapter: Adapter | None,
+    task: str,
+    n_batches: int = 16,
+    batch_size: int = 16,
+    seed: int = 7,
+) -> Profile:
+    """Behavior profile (K-FAC factors) of ``adapter`` on ``task``'s probe batches."""
+    from weave.profile import collect
+
+    batches = task_batches(task, n_batches, batch_size, seed, "probe")
+    model.apply_adapter(adapter)
+    try:
+        return collect(
+            model.targets(), batches, lambda b: masked_loss(model(b.inputs), b), lambda b: b.inputs != PAD
+        )
     finally:
         model.apply_adapter(None)

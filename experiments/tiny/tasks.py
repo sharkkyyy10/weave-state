@@ -12,6 +12,7 @@ import torch
 
 from weave.adapter import Adapter
 from weave.experiment import SEED_DEFAULT, TinyLM, evaluate, load_base, task_batches
+from weave.profile import Profile
 
 CACHE = Path(__file__).resolve().parent / ".cache"
 
@@ -46,3 +47,15 @@ def probe_arith(adapter: Adapter, device: str, batches: int) -> dict[str, list[t
     from weave.experiment import probe_gradients
 
     return probe_gradients(base_model(), adapter, "arith", n_batches=batches)
+
+
+def profile_reverse(adapter: Adapter, device: str, batches: int) -> Profile:
+    from weave.experiment import profile_task
+
+    return profile_task(base_model(), adapter, "reverse", n_batches=batches)
+
+
+def profile_arith(adapter: Adapter, device: str, batches: int) -> Profile:
+    from weave.experiment import profile_task
+
+    return profile_task(base_model(), adapter, "arith", n_batches=batches)

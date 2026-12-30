@@ -15,6 +15,7 @@ from typing import Any
 
 from weave.adapter import Adapter, LoraLayer
 from weave.objects import Commit, compress, decode_layer, decompress, encode_layer, sha256
+from weave.profile import Profile
 
 WEAVE_DIR = ".weave"
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
@@ -307,6 +308,27 @@ class Repo:
         self.update_head(cid, expect=head)
         self.write_index(commit.tree)
         return cid
+
+    # ---- behavior profiles -----------------------------------------------------------------
+    def profile_path(self, cid: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{64}", cid):
+            raise WeaveError(f"not a commit id: {cid!r}")
+        return self.dir / "profiles" / f"{cid}.safetensors"
+
+    def write_profile(self, cid: str, profile: Profile) -> Path:
+        self.read_commit(cid)  # must exist
+        path = self.profile_path(cid)
+        profile.save(path)
+        return path
+
+    def read_profile(self, cid: str) -> Profile | None:
+        path = self.profile_path(cid)
+        if not path.exists():
+            return None
+        try:
+            return Profile.load(path)
+        except (OSError, ValueError) as exc:
+            raise WeaveError(f"profile for {cid[:10]} is unreadable: {exc}") from exc
 
     # ---- pending merge -------------------------------------------------------------------
     def merge_head(self) -> str | None:
