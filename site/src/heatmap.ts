@@ -26,13 +26,31 @@ export function renderDetails(target: HTMLElement, row: LayerRow, threshold: num
   target.append(el("h4", {}, row.layer));
   const dl = el("dl");
   const items: [string, string][] = [
-    ["Status", row.status === "CONFLICT" ? "Conflict" : "Merges automatically"],
-    ["Strategy chosen by auto", row.strategy],
+    [
+      "Status",
+      row.status === "CONFLICT"
+        ? "Conflict"
+        : row.semantic
+          ? "Semantic conflict: clean in weight space, predicted to break behavior"
+          : "Merges automatically",
+    ],
+    [
+      "Strategy chosen by auto",
+      row.semantic ? `${row.strategy} without profiles, regmean with them` : row.strategy,
+    ],
     ["Overlap ω (min of read/write)", `${row.omega.toFixed(3)} (threshold ${threshold})`],
     ["Write-space overlap ω_out", row.omega_out.toFixed(3)],
     ["Read-space overlap ω_in", row.omega_in.toFixed(3)],
     ["Interference ι", row.iota.toFixed(3)],
     ["Forecast ω (gradients, before training)", row.forecast_omega.toFixed(3)],
+    [
+      "Predicted crosstalk on reverse / arith",
+      `${(row.crosstalk_on_reverse ?? 0).toExponential(1)} / ${(row.crosstalk_on_arith ?? 0).toExponential(1)}`,
+    ],
+    [
+      "Measured damage (loss added) reverse / arith",
+      `${(row.damage_reverse ?? 0).toFixed(3)} / ${(row.damage_arith ?? 0).toFixed(3)}`,
+    ],
     ["Energy orthogonal would discard", pct(row.energy_lost)],
     ["|ΔW| reverse / arith", `${row.norm_reverse.toFixed(2)} / ${row.norm_arith.toFixed(2)}`],
   ];
@@ -79,8 +97,10 @@ export function renderHeatmap(root: HTMLElement, details: HTMLElement, data: Con
     button.textContent = shortLayer(row.layer);
     button.addEventListener("click", () => select(button, row));
     th.append(button);
-    const status = el("td", { class: `status status-${row.status === "CONFLICT" ? "conflict" : "auto"}` });
-    status.append(el("span", { class: "dot", "aria-hidden": "true" }), document.createTextNode(row.status));
+    const label = row.status === "CONFLICT" ? "CONFLICT" : row.semantic ? "SEMANTIC" : row.status;
+    const kind = row.status === "CONFLICT" ? "conflict" : row.semantic ? "semantic" : "auto";
+    const status = el("td", { class: `status status-${kind}` });
+    status.append(el("span", { class: "dot", "aria-hidden": "true" }), document.createTextNode(label));
     tr.append(th, valueCell(row.omega), valueCell(row.iota), valueCell(row.forecast_omega), status);
     const show = (): void => {
       tip.textContent = `${row.layer} · write angles ${fmtAngles(row.cos_out)} · read angles ${fmtAngles(row.cos_in)}`;

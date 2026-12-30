@@ -10,6 +10,7 @@ import { pct } from "./format";
 import { renderHeatmap } from "./heatmap";
 import { applyMotion } from "./motion";
 import { renderScatter } from "./scatter";
+import { renderSemantic } from "./semantic";
 
 applyMotion(document.documentElement, window.matchMedia("(prefers-reduced-motion: reduce)"));
 
@@ -52,6 +53,18 @@ loadJson<Experiment>("/data/experiment.json")
         `Acceptance ${o.acceptance_met ? "met" : "not met"}, so the oracle is ${o.flag_on ? "on" : "off"} by default.` +
         (o.confirmation.fell_back_to_reference
           ? " Its one confirming evaluation rejected the choice and fell back to the naive sum."
+          : "");
+    }
+    if (exp.semantic) {
+      const sm = exp.semantic;
+      const regmean = rows.regmean;
+      renderSemantic(byId("semantic-chart"), sm);
+      byId("semantic-facts").textContent =
+        `Across ${sm.points.length} (layer, task) pairs the predicted crosstalk ranks the measured damage with Spearman ${sm.spearman_crosstalk_vs_damage.toFixed(2)}; ` +
+        `weight-space overlap ω manages ${sm.spearman_omega_vs_damage.toFixed(2)}. ` +
+        `The ${sm.flagged.length} layers flagged SEMANTIC (squares) carry ${pct(sm.flagged_damage_share)} of the measured damage.` +
+        (regmean
+          ? ` RegMean with its balance chosen on probe batches (${sm.balance.chosen.toFixed(1)}) keeps ${pct(regmean.acc.reverse)} / ${pct(regmean.acc.arith)}, with no retraining.`
           : "");
     }
     const lease = exp.leases;

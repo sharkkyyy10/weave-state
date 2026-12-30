@@ -23,6 +23,8 @@ LABELS = {
     "auto": "`auto` (default)",
     "leased": "`leased` (subspace leases + `auto`)",
     "oracle": "`oracle` (per-layer predicted choice)",
+    "regmean": "`regmean` (profiles, balance chosen on probe data)",
+    "auto+profiles": "`auto` with profiles (RegMean on SEMANTIC layers)",
 }
 
 
@@ -53,6 +55,19 @@ def render(exp: dict) -> str:
             f"| {LABELS.get(name, name)} | {pct(row['acc']['reverse'])} | {pct(row['acc']['arith'])} | "
             f"{pct(row['retained']['reverse'])} / {pct(row['retained']['arith'])} | {row['conflicts']} |"
         )
+    sem = exp.get("semantic")
+    if sem:
+        n_pairs = len(sem["points"])
+        rho_ct, rho_om = sem["spearman_crosstalk_vs_damage"], sem["spearman_omega_vs_damage"]
+        n_flag, share = len(sem["flagged"]), pct(sem["flagged_damage_share"])
+        lines += [
+            "",
+            f"Semantic conflicts: predicted crosstalk ranks the measured single-layer damage with "
+            f"Spearman {rho_ct:.2f} over {n_pairs} (layer, task) pairs, against {rho_om:.2f} for "
+            f"weight-space overlap ω. "
+            f"The {n_flag} layers flagged SEMANTIC carry {share} of the measured damage. RegMean's balance "
+            f"({sem['balance']['chosen']:.1f}) was chosen on probe batches, not on the test batches above.",
+        ]
     lease = exp.get("leases")
     if lease:
         verdict = "met" if lease["target_met"] else "not met"

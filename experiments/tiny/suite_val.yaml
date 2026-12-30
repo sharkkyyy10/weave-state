@@ -1,0 +1,7 @@
+# Validation suite (probe split) for choosing merge settings such as --balance auto.
+# Report results with suite.yaml (test split), never with this one.
+tasks:
+  - name: reverse
+    entry: tasks:val_reverse
+  - name: arith
+    entry: tasks:val_arith

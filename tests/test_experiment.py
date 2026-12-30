@@ -154,3 +154,30 @@ def test_committed_forecast_is_recorded() -> None:
     assert exp["forecast"]["probe_batches"] == 32
     assert all("forecast_omega" in layer for layer in conflicts["layers"])
     assert -1.0 <= exp["forecast"]["spearman_vs_measured_omega"] <= 1.0
+
+
+def test_committed_semantic_results_are_self_consistent() -> None:
+    import sys
+
+    sys.path.insert(0, str(ROOT / "experiments" / "tiny"))
+    from run import spearman
+
+    exp = json.loads((DATA / "experiment.json").read_text())
+    conflicts = json.loads((DATA / "conflicts.json").read_text())
+    sem = exp["semantic"]
+    layers = {row["layer"] for row in conflicts["layers"]}
+    assert len(sem["points"]) == 2 * len(layers)
+    assert set(sem["flagged"]) <= layers
+    assert {row["layer"] for row in conflicts["layers"] if row["semantic"]} == set(sem["flagged"])
+    rho = spearman([p["predicted"] for p in sem["points"]], [p["damage"] for p in sem["points"]])
+    assert abs(rho - sem["spearman_crosstalk_vs_damage"]) < 0.05  # stored damage is rounded to 4 dp
+    total = sum(max(0.0, p["damage"]) for p in sem["points"])
+    flagged = sum(max(0.0, p["damage"]) for p in sem["points"] if p["layer"] in sem["flagged"])
+    assert abs(flagged / total - sem["flagged_damage_share"]) < 1e-3
+    # The balance is chosen on probe data, and the reported regmean rows use exactly that balance.
+    assert sem["balance"]["on"] == "probe batches"
+    best = max(sem["balance"]["trials"], key=lambda t: (t["worst_retention"], -abs(t["balance"] - 0.5)))
+    assert best["balance"] == sem["balance"]["chosen"]
+    for row in exp["strategies"]:
+        if row["name"] in ("regmean", "auto+profiles"):
+            assert row["balance"] == sem["balance"]["chosen"]

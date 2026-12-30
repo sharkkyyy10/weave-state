@@ -9,6 +9,8 @@ export interface StrategyRow {
   retained: Record<Task, number>;
   delta?: Record<Task, number>;
   conflicts: number;
+  semantic?: number;
+  balance?: number;
 }
 
 export interface OracleBlock {
@@ -22,6 +24,17 @@ export interface OracleBlock {
   runtime_s: number;
   acceptance_met: boolean;
   flag_on: boolean;
+}
+
+export interface SemanticBlock {
+  profile_batches: number;
+  spearman_crosstalk_vs_damage: number;
+  spearman_omega_vs_damage: number;
+  flagged: string[];
+  flagged_damage_share: number;
+  share_threshold: number;
+  points: { layer: string; task: Task; predicted: number; damage: number }[];
+  balance: { chosen: number; on: string; trials: { balance: number; worst_retention: number }[] };
 }
 
 export interface Experiment {
@@ -44,6 +57,7 @@ export interface Experiment {
     target_met: boolean;
   };
   oracle?: OracleBlock;
+  semantic?: SemanticBlock;
   forecast?: { probe_batches: number; spearman_vs_measured_omega: number; top_layer: string };
 }
 
@@ -60,6 +74,11 @@ export interface LayerRow {
   strategy: string;
   energy_lost: number;
   forecast_omega: number;
+  crosstalk_on_reverse?: number;
+  crosstalk_on_arith?: number;
+  damage_reverse?: number;
+  damage_arith?: number;
+  semantic?: boolean;
   norm_reverse: number;
   norm_arith: number;
 }

@@ -38,6 +38,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         shutil.copy(ROOT / "experiments" / "tiny" / "suite.yaml", work / "suite.yaml")
+        shutil.copy(ROOT / "experiments" / "tiny" / "suite_val.yaml", work / "suite_val.yaml")
         for name in ("reverse", "arith"):
             shutil.copy(CACHE / f"{name}.safetensors", work / f"{name}.safetensors")
             shutil.copy(CACHE / f"{name}.json", work / f"{name}.json")
@@ -65,8 +66,12 @@ def main() -> int:
         run("checkout", "arith")
         run("add", "arith.safetensors", "--config", "arith.json", show=False)
         run("commit", "-m", "arith adapter", "--eval", "suite.yaml")
+        run("profile", "arith", "--probe", "tasks:profile_arith")
         run("checkout", "main", show=False)
-        run("merge", "arith")
+        run("profile", "main", "--probe", "tasks:profile_reverse")
+        calibrate = ["--balance", "auto", "--balance-suite", "suite_val.yaml"]
+        run("merge", "arith", "--strategy", "regmean", *calibrate)
+        run("replay")
     text = "\n".join(transcript).rstrip() + "\n"
     text = text.replace(str(ROOT), ".")
     OUT.write_text(text)

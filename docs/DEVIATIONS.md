@@ -60,3 +60,19 @@ Everything below differs from `docs/BUILD_PLAN.md`, with the reason. Measured va
   seconds after the home page came up (the home check retries, the health check does not). The
   route was healthy moments later and the redeploy passed every smoke check, so the script was left
   as is.
+
+## Additions after v1 (hardening and new features)
+
+- **New commands beyond the plan:** `weave fsck`, `weave profile`, `weave replay`, the `regmean`
+  strategy and `--balance`. They are additive; every plan command behaves as before, and commits
+  without a merge recipe keep their old ids.
+- **`auto` changes only when profiles exist:** with behavior profiles for both sides, `auto`
+  resolves SEMANTIC layers with `regmean`. Without profiles it is exactly the plan's `auto`, and
+  the experiment reports both (`auto` and `auto+profiles`).
+- **Quick mode uses fewer probe batches** (4 instead of 32, 1 calibration batch) so the smoke test
+  keeps its 60-second margin; the full run keeps the plan's 32.
+- **Damage ground truth:** the semantic-conflict predictor is scored against the loss each task
+  loses when the other adapter's change is added in one layer only, on the test batches. Nothing
+  is selected with those numbers; RegMean's balance is chosen on separate probe batches.
+- **`python -m weave.cli` registered only the first commands:** the `__main__` guard sat in the
+  middle of the file. Moved to the end, with a test that runs the module form.

@@ -20,24 +20,37 @@ $ weave commit -m 'arith adapter' --eval suite.yaml
   threshold failed: reverse/acc = 0.0000, expected >= 0.5
 [arith 1411036c1c] arith adapter
 
-$ weave merge arith
-layer                  overlap  interference  status  strategy  energy lost
-model.layers.0.attn.q     0.04          0.00  auto    sum
-model.layers.0.attn.v     0.05          0.00  auto    sum
-model.layers.0.mlp.up     0.02          0.00  auto    sum
-model.layers.1.attn.q     0.03          0.00  auto    sum
-model.layers.1.attn.v     0.05          0.00  auto    sum
-model.layers.1.mlp.up     0.04          0.00  auto    sum
-model.layers.2.attn.q     0.05          0.00  auto    sum
-model.layers.2.attn.v     0.10          0.00  auto    sum
-model.layers.2.mlp.up     0.06          0.00  auto    sum
-model.layers.3.attn.q     0.04          0.00  auto    sum
-model.layers.3.attn.v     0.03          0.00  auto    sum
-model.layers.3.mlp.up     0.10          0.00  auto    sum
-0 conflicting layers of 12 merged
+$ weave profile arith --probe tasks:profile_arith
+profiled 1411036c1c: 12 layers, 16 batches ->
+.weave/profiles/1411036c1c3e3fe79570f4db8fd835aede23d21bf99012b05669e31a2d33520a.safetensors
+
+$ weave profile main --probe tasks:profile_reverse
+profiled 3d25ff8dca: 12 layers, 16 batches ->
+.weave/profiles/3d25ff8dcaad2feb32b22cd6902c664b31cb53d083a59a0d1bb72428f5095e76.safetensors
+
+$ weave merge arith --strategy regmean --balance auto --balance-suite suite_val.yaml
+layer                  overlap  interference  status    strategy  energy lost  crosstalk
+model.layers.0.attn.q     0.04          0.00  SEMANTIC  regmean                 2.04e-03
+model.layers.0.attn.v     0.05          0.00  auto      regmean                 2.75e-04
+model.layers.0.mlp.up     0.02          0.00  SEMANTIC  regmean                 9.68e-04
+model.layers.1.attn.q     0.03          0.00  SEMANTIC  regmean                 4.20e-03
+model.layers.1.attn.v     0.05          0.00  auto      regmean                 2.36e-04
+model.layers.1.mlp.up     0.04          0.00  auto      regmean                 5.10e-04
+model.layers.2.attn.q     0.05          0.00  auto      regmean                 1.27e-04
+model.layers.2.attn.v     0.10          0.00  auto      regmean                 9.71e-05
+model.layers.2.mlp.up     0.06          0.00  auto      regmean                 4.47e-06
+model.layers.3.attn.q     0.04          0.00  auto      regmean                 6.20e-05
+model.layers.3.attn.v     0.03          0.00  auto      regmean                 1.40e-04
+model.layers.3.mlp.up     0.10          0.00  auto      regmean                 1.83e-05
+0 conflicting layers of 12 merged, 3 semantic conflicts (crosstalk predicted from profiles)
+balance calibrated to 0.8 (worst-task retention: 0.1→0.00, 0.2→0.00, 0.3→0.00, 0.4→0.02,
+0.5→0.06, 0.6→0.18, 0.7→0.37, 0.8→0.51, 0.9→0.22)
 metric        merged  Δ vs ours  Δ vs theirs
-arith/acc     0.1133    +0.1133      -0.8828
-arith/loss    1.5912    -9.5083      +1.5870
-reverse/acc   0.1133    -0.6523      +0.1133
-reverse/loss  0.9081    +0.8014      -6.9329
-[main 15714d427b] merge arith into main
+arith/acc     0.4766    +0.4766      -0.5195
+arith/loss    0.6093   -10.4901      +0.6052
+reverse/acc   0.4590    -0.3066      +0.4590
+reverse/loss  0.2931    +0.1863      -7.5479
+[main cc7cc5b811] merge arith into main
+
+$ weave replay
+replayed cc7cc5b811 bit-for-bit: 12 layers, result 54f40276e079

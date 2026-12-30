@@ -12,6 +12,9 @@
     "adapter_steps": 400,
     "eval_batches": 8,
     "eval_batch_size": 64,
+    "probe_batches": 32,
+    "profile_batches": 16,
+    "calibration_batches": 8,
     "model": {
       "layers": 4,
       "d_model": 128,
@@ -38,12 +41,12 @@
     "system": "Linux"
   },
   "timing_s": {
-    "pretrain": 72.6,
-    "forecast": 1.7,
+    "pretrain": 81.5,
+    "forecast": 1.9,
     "leases": 0.4,
-    "adapters": 21.9,
-    "merge_and_eval": 10.9,
-    "total": 107.8
+    "adapters": 22.1,
+    "merge_and_eval": 22.9,
+    "total": 129.0
   },
   "base": {
     "skills_acc": {
@@ -208,6 +211,50 @@
         "arith": -0.5371
       },
       "conflicts": 0
+    },
+    {
+      "name": "regmean",
+      "acc": {
+        "reverse": 0.459,
+        "arith": 0.4766
+      },
+      "loss": {
+        "reverse": 0.2931,
+        "arith": 0.6093
+      },
+      "retained": {
+        "reverse": 0.5995,
+        "arith": 0.4785
+      },
+      "delta": {
+        "reverse": -0.3066,
+        "arith": -0.5195
+      },
+      "conflicts": 0,
+      "semantic": 3,
+      "balance": 0.8
+    },
+    {
+      "name": "auto+profiles",
+      "acc": {
+        "reverse": 0.2246,
+        "arith": 0.3301
+      },
+      "loss": {
+        "reverse": 0.5905,
+        "arith": 0.707
+      },
+      "retained": {
+        "reverse": 0.2934,
+        "arith": 0.3314
+      },
+      "delta": {
+        "reverse": -0.541,
+        "arith": -0.666
+      },
+      "conflicts": 0,
+      "semantic": 3,
+      "balance": 0.8
     }
   ],
   "threshold_sweep": [
@@ -355,9 +402,210 @@
     "gap_vs_best_uniform": 1.2531,
     "within_2pct": false,
     "spearman": 0.0,
-    "runtime_s": 2.6,
+    "runtime_s": 2.7,
     "acceptance_met": false,
     "flag_on": false
+  },
+  "semantic": {
+    "profile_batches": 16,
+    "spearman_crosstalk_vs_damage": 0.8617,
+    "spearman_omega_vs_damage": -0.5214,
+    "flagged": [
+      "model.layers.0.attn.q",
+      "model.layers.0.mlp.up",
+      "model.layers.1.attn.q"
+    ],
+    "flagged_damage_share": 0.7983,
+    "share_threshold": 0.8,
+    "points": [
+      {
+        "layer": "model.layers.0.attn.q",
+        "task": "reverse",
+        "predicted": 0.001245297425353839,
+        "damage": 0.2007
+      },
+      {
+        "layer": "model.layers.0.attn.q",
+        "task": "arith",
+        "predicted": 0.0007918166894125419,
+        "damage": 0.0102
+      },
+      {
+        "layer": "model.layers.0.attn.v",
+        "task": "reverse",
+        "predicted": 0.00012988780969742193,
+        "damage": 0.0351
+      },
+      {
+        "layer": "model.layers.0.attn.v",
+        "task": "arith",
+        "predicted": 0.00014544252406727717,
+        "damage": 0.0181
+      },
+      {
+        "layer": "model.layers.0.mlp.up",
+        "task": "reverse",
+        "predicted": 0.000399917871013562,
+        "damage": 0.0741
+      },
+      {
+        "layer": "model.layers.0.mlp.up",
+        "task": "arith",
+        "predicted": 0.0005682996547460718,
+        "damage": 0.3088
+      },
+      {
+        "layer": "model.layers.1.attn.q",
+        "task": "reverse",
+        "predicted": 0.002301361404299525,
+        "damage": 0.0294
+      },
+      {
+        "layer": "model.layers.1.attn.q",
+        "task": "arith",
+        "predicted": 0.0018981678032316367,
+        "damage": 0.3309
+      },
+      {
+        "layer": "model.layers.1.attn.v",
+        "task": "reverse",
+        "predicted": 0.00019111192814252553,
+        "damage": 0.0395
+      },
+      {
+        "layer": "model.layers.1.attn.v",
+        "task": "arith",
+        "predicted": 4.531414212259809e-05,
+        "damage": 0.0126
+      },
+      {
+        "layer": "model.layers.1.mlp.up",
+        "task": "reverse",
+        "predicted": 0.0003746891796840714,
+        "damage": 0.036
+      },
+      {
+        "layer": "model.layers.1.mlp.up",
+        "task": "arith",
+        "predicted": 0.00013524911322874676,
+        "damage": 0.0119
+      },
+      {
+        "layer": "model.layers.2.attn.q",
+        "task": "reverse",
+        "predicted": 0.0001211856035417262,
+        "damage": 0.0311
+      },
+      {
+        "layer": "model.layers.2.attn.q",
+        "task": "arith",
+        "predicted": 5.77985560216128e-06,
+        "damage": 0.0006
+      },
+      {
+        "layer": "model.layers.2.attn.v",
+        "task": "reverse",
+        "predicted": 9.252968450615761e-05,
+        "damage": 0.013
+      },
+      {
+        "layer": "model.layers.2.attn.v",
+        "task": "arith",
+        "predicted": 4.61207204708887e-06,
+        "damage": -0.0004
+      },
+      {
+        "layer": "model.layers.2.mlp.up",
+        "task": "reverse",
+        "predicted": 4.376490549156663e-06,
+        "damage": 0.0011
+      },
+      {
+        "layer": "model.layers.2.mlp.up",
+        "task": "arith",
+        "predicted": 9.681786364929077e-08,
+        "damage": 0.0003
+      },
+      {
+        "layer": "model.layers.3.attn.q",
+        "task": "reverse",
+        "predicted": 5.659587430577387e-05,
+        "damage": 0.0087
+      },
+      {
+        "layer": "model.layers.3.attn.q",
+        "task": "arith",
+        "predicted": 5.362381250089636e-06,
+        "damage": 0.0011
+      },
+      {
+        "layer": "model.layers.3.attn.v",
+        "task": "reverse",
+        "predicted": 0.00013643418950309833,
+        "damage": 0.0287
+      },
+      {
+        "layer": "model.layers.3.attn.v",
+        "task": "arith",
+        "predicted": 3.660857925174396e-06,
+        "damage": -0.0005
+      },
+      {
+        "layer": "model.layers.3.mlp.up",
+        "task": "reverse",
+        "predicted": 1.821974908883868e-05,
+        "damage": 0.0031
+      },
+      {
+        "layer": "model.layers.3.mlp.up",
+        "task": "arith",
+        "predicted": 4.5099594667278973e-08,
+        "damage": 0.0003
+      }
+    ],
+    "balance": {
+      "chosen": 0.8,
+      "on": "probe batches",
+      "trials": [
+        {
+          "balance": 0.1,
+          "worst_retention": 0.0
+        },
+        {
+          "balance": 0.2,
+          "worst_retention": 0.0
+        },
+        {
+          "balance": 0.3,
+          "worst_retention": 0.0
+        },
+        {
+          "balance": 0.4,
+          "worst_retention": 0.0152
+        },
+        {
+          "balance": 0.5,
+          "worst_retention": 0.0608
+        },
+        {
+          "balance": 0.6,
+          "worst_retention": 0.1848
+        },
+        {
+          "balance": 0.7,
+          "worst_retention": 0.3722
+        },
+        {
+          "balance": 0.8,
+          "worst_retention": 0.5138
+        },
+        {
+          "balance": 0.9,
+          "worst_retention": 0.2165
+        }
+      ]
+    },
+    "runtime_s": 11.6
   },
   "forecast": {
     "probe_batches": 32,

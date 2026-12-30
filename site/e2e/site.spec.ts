@@ -69,3 +69,18 @@ test("the oracle follows the moonshot flag and its scatter renders on request", 
   await expect(page.locator("#scatter circle.pt")).toHaveCount(exp.oracle.points.length);
   await expect(page.locator("#oracle-facts")).toContainText(exp.oracle.acceptance_met ? "met" : "not met");
 });
+
+test("semantic conflicts: scatter and facts come from experiment.json, flagged layers are marked", async ({
+  page,
+}) => {
+  const exp = await (await page.request.get("/data/experiment.json")).json();
+  const conflicts = await (await page.request.get("/data/conflicts.json")).json();
+  await page.goto("/");
+  const sm = exp.semantic;
+  await expect(page.locator("#semantic-chart rect.pt")).toHaveCount(
+    sm.points.filter((p: { layer: string }) => sm.flagged.includes(p.layer)).length,
+  );
+  await expect(page.locator("#semantic-facts")).toContainText(sm.spearman_crosstalk_vs_damage.toFixed(2));
+  const flagged = conflicts.layers.filter((l: { semantic: boolean }) => l.semantic).length;
+  await expect(page.locator(".heatmap td.status-semantic")).toHaveCount(flagged);
+});

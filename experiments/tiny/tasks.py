@@ -59,3 +59,16 @@ def profile_arith(adapter: Adapter, device: str, batches: int) -> Profile:
     from weave.experiment import profile_task
 
     return profile_task(base_model(), adapter, "arith", n_batches=batches)
+
+
+def _val(task: str, adapter: Adapter) -> dict[str, float]:
+    # The probe split: never used for reported numbers, so it can choose a merge's balance.
+    return evaluate(base_model(), adapter, task_batches(task, 8, 64, SEED_DEFAULT, "probe"))
+
+
+def val_reverse(adapter: Adapter, device: str) -> dict[str, float]:
+    return _val("reverse", adapter)
+
+
+def val_arith(adapter: Adapter, device: str) -> dict[str, float]:
+    return _val("arith", adapter)

@@ -90,6 +90,25 @@
           <a href="/data/experiment.json">experiment.json</a>.</p>
       </section>
 
+      <section id="semantic" aria-labelledby="sem-h">
+        <h2 id="sem-h">Semantic conflicts</h2>
+        <p>
+          Git tells <em>textual</em> conflicts (both sides edited the same lines) from <em>semantic</em> ones (the
+          edits merge cleanly, but the program breaks). Weight-space overlap is the textual check, and on the tiny
+          model it calls every layer clean while every merge breaks both tasks. <code>weave profile</code> stores, for
+          each commit, two small matrices per layer (the K-FAC factors <code>A</code> and <code>G</code> of its loss
+          curvature, from probe batches). A merge then predicts how much each side's change hurts the other side's
+          behavior, layer by layer, without running anything, and marks the clean layers that carry most of the
+          predicted damage as <strong>SEMANTIC</strong>.
+        </p>
+        <div id="semantic-chart"></div>
+        <p id="semantic-facts"></p>
+        <p class="source">Builds on K-FAC (<a href="https://arxiv.org/abs/1503.05671">Martens &amp; Grosse</a>) and
+          RegMean (<a href="https://arxiv.org/abs/2212.09849">Jin et al.</a>). Damage is measured by adding the other
+          adapter's change in one layer only. Data: <a href="/data/experiment.json">experiment.json</a>
+          (<code>semantic</code>).</p>
+      </section>
+
       <section id="leases" aria-labelledby="lease-h">
         <h2 id="lease-h">Subspace leases and forecasts</h2>
         <p>

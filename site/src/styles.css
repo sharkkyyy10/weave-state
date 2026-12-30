@@ -431,3 +431,10 @@ footer {
 .bars .pt.chosen {
   fill: var(--red);
 }
+.status-semantic {
+  color: #6b2f8a;
+  font-weight: 600;
+}
+.status-semantic .dot {
+  background: #8a3fb0;
+}

@@ -23,6 +23,7 @@ from typing import Any
 
 import torch
 
+from weave.adapter import Adapter
 from weave.experiment import (
     SEED_DEFAULT,
     TASKS,
@@ -33,14 +34,17 @@ from weave.experiment import (
     evaluate,
     pretrain,
     probe_gradients,
+    profile_task,
     run_adapter_job,
     task_batches,
     validate_results,
 )
 from weave.forecast import forecast, gradient_subspaces
 from weave.lease import LeaseRegistry, max_cross_gram
-from weave.merge import merge_adapters
+from weave.merge import calibrate_balance, merge_adapters
 from weave.oracle import CANDIDATES, MOONSHOT_DEFAULT, curvature, oracle
+from weave.semantic import crosstalk as crosstalk_rows
+from weave.subspace import Factored
 
 SEED = SEED_DEFAULT
 FULL = {
@@ -49,6 +53,8 @@ FULL = {
     "eval_batches": 8,
     "eval_batch_size": 64,
     "probe_batches": 32,
+    "profile_batches": 16,
+    "calibration_batches": 8,
 }
 QUICK = {
     "pretrain_steps": 200,
@@ -56,6 +62,8 @@ QUICK = {
     "eval_batches": 2,
     "eval_batch_size": 64,
     "probe_batches": 4,
+    "profile_batches": 4,
+    "calibration_batches": 1,
 }
 STRATEGIES = ("sum", "ties", "orthogonal", "auto")
 THRESHOLD = 0.5
@@ -212,7 +220,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     # Merge oracle (moonshot): Taylor expansion around the naive sum merge.
     t_or = time.perf_counter()
     reference = merges["sum"].adapter
-    probe_sets = {task: task_batches(task, 8, 64, SEED, "probe") for task in TASKS}
+    probe_sets = {task: task_batches(task, cfg["calibration_batches"], 64, SEED, "probe") for task in TASKS}
 
     def probe_total(adapter: Any) -> float:
         return sum(evaluate(model, adapter, probe_sets[task])["loss"] for task in TASKS)
@@ -278,6 +286,102 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         "acceptance_met": bool(within and rho >= 0.7 and oracle_runtime < 30),
         "flag_on": MOONSHOT_DEFAULT,
     }
+    # Semantic conflicts: behavior profiles (K-FAC factors) of each adapter on its own task.
+    t_sem = time.perf_counter()
+    profiles = {
+        task: profile_task(model, adapters[task], task, n_batches=cfg["profile_batches"], seed=SEED)
+        for task in TASKS
+    }
+    fac = {
+        task: {n: Factored.from_layer(adapters[task][n]) for n in adapters[task].names()} for task in TASKS
+    }
+    talk = crosstalk_rows(fac["reverse"], fac["arith"], profiles["reverse"], profiles["arith"])
+    # Ground truth for the predictor: the loss each task loses when the other adapter's change is
+    # added in one layer only (measured on the test batches; nothing is selected with it).
+    own_loss = {task: single[task][task]["loss"] for task in TASKS}
+    other_of = {"reverse": "arith", "arith": "reverse"}
+    damage: dict[str, dict[str, float]] = {}
+    for name in adapters["reverse"].names():
+        damage[name] = {}
+        for task in TASKS:
+            one = merge_adapters(
+                Adapter({name: adapters[task][name]}),
+                Adapter({name: adapters[other_of[task]][name]}),
+                strategy="sum",
+            ).adapter
+            probe_ad = Adapter({**adapters[task].layers, name: one[name]})
+            damage[name][task] = evaluate(model, probe_ad, evals[task])["loss"] - own_loss[task]
+    pred_pairs = [talk[n].on_ours for n in damage] + [talk[n].on_theirs for n in damage]
+    dmg_pairs = [damage[n]["reverse"] for n in damage] + [damage[n]["arith"] for n in damage]
+    omega_by_layer = {c.layer: c.overlap for c in merges["auto"].conflicts}
+    omega_pairs = [omega_by_layer[n] for n in damage] * 2
+    with_profiles = merge_adapters(
+        adapters["reverse"],
+        adapters["arith"],
+        threshold=THRESHOLD,
+        profiles=(profiles["reverse"], profiles["arith"]),
+    )
+    flagged = sorted(r.layer for r in with_profiles.rows if r.status == "SEMANTIC")
+    total_damage = sum(max(0.0, v) for d in damage.values() for v in d.values())
+    flagged_damage = sum(max(0.0, v) for n in flagged for v in damage[n].values())
+
+    # Balanced RegMean: the balance is chosen on probe batches only, never on the test batches.
+    def probe_acc(adapter: Any) -> dict[str, float]:
+        return {f"{task}/acc": evaluate(model, adapter, probe_sets[task])["acc"] for task in TASKS}
+
+    probe_single = {f"{task}/acc": probe_acc(adapters[task])[f"{task}/acc"] for task in TASKS}
+    pair = (profiles["reverse"], profiles["arith"])
+
+    def regmean_at(b: float, strategy: str = "regmean") -> Any:
+        return merge_adapters(
+            adapters["reverse"],
+            adapters["arith"],
+            strategy=strategy,
+            threshold=THRESHOLD,
+            profiles=pair,
+            balance=b,
+        )
+
+    best_b, trials = calibrate_balance(lambda b: probe_acc(regmean_at(b).adapter), probe_single)
+    for label, res in (("regmean", regmean_at(best_b)), ("auto+profiles", regmean_at(best_b, "auto"))):
+        sc = score(res.adapter)
+        acc = {task: sc[task]["acc"] for task in TASKS}
+        rows.append(
+            {
+                "name": label,
+                "acc": acc,
+                "loss": {task: sc[task]["loss"] for task in TASKS},
+                "retained": retained(acc),
+                "delta": {task: r4(acc[task] - own[task]) for task in TASKS},
+                "conflicts": res.conflict_count,
+                "semantic": res.semantic_count,
+                "balance": best_b,
+            }
+        )
+    semantic_block = {
+        "profile_batches": cfg["profile_batches"],
+        "spearman_crosstalk_vs_damage": r4(spearman(pred_pairs, dmg_pairs)),
+        "spearman_omega_vs_damage": r4(spearman(omega_pairs, dmg_pairs)),
+        "flagged": flagged,
+        "flagged_damage_share": r4(flagged_damage / total_damage) if total_damage > 0 else 0.0,
+        "share_threshold": 0.8,
+        "points": [
+            {
+                "layer": n,
+                "task": task,
+                "predicted": talk[n].on_ours if task == "reverse" else talk[n].on_theirs,
+                "damage": r4(damage[n][task]),
+            }
+            for n in damage
+            for task in TASKS
+        ],
+        "balance": {
+            "chosen": best_b,
+            "on": "probe batches",
+            "trials": [{"balance": tr.balance, "worst_retention": r4(tr.score)} for tr in trials],
+        },
+        "runtime_s": round(time.perf_counter() - t_sem, 1),
+    }
     sweep = []
     for th in SWEEP:
         res = merge_adapters(adapters["reverse"], adapters["arith"], strategy="auto", threshold=th)
@@ -312,6 +416,11 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
                 "energy_lost": r4(ortho_lost.get(c.layer, 0.0)),
                 "forecast_omega": r4(fc_by_layer[c.layer].omega) if c.layer in fc_by_layer else 0.0,
                 "forecast_score": r4(fc_by_layer[c.layer].score) if c.layer in fc_by_layer else 0.0,
+                "crosstalk_on_reverse": talk[c.layer].on_ours if c.layer in talk else 0.0,
+                "crosstalk_on_arith": talk[c.layer].on_theirs if c.layer in talk else 0.0,
+                "damage_reverse": r4(damage[c.layer]["reverse"]) if c.layer in damage else 0.0,
+                "damage_arith": r4(damage[c.layer]["arith"]) if c.layer in damage else 0.0,
+                "semantic": c.layer in flagged,
                 "norm_reverse": r4(c.norm_ours),
                 "norm_arith": r4(c.norm_theirs),
             }
@@ -355,6 +464,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             "target_met": all(v >= LEASE_TARGET for v in leased_retained.values()),
         },
         "oracle": oracle_block,
+        "semantic": semantic_block,
         "forecast": {
             "probe_batches": cfg["probe_batches"],
             "rank": 8,
