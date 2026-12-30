@@ -152,3 +152,14 @@ def test_commit_line_shows_branch_and_id(tmp_path: Path, monkeypatch: pytest.Mon
     run("init")
     run("add", "a.safetensors")
     assert "[main " in run("commit", "-m", "hello")
+
+
+def test_module_entry_point_registers_every_command() -> None:
+    import subprocess
+    import sys
+
+    out = subprocess.run(
+        [sys.executable, "-m", "weave.cli", "--help"], capture_output=True, text=True, check=True
+    )
+    for cmd in ("merge", "lease", "forecast", "fsck", "profile", "replay"):
+        assert cmd in out.stdout, cmd

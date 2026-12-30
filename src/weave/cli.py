@@ -398,14 +398,18 @@ def merge(
             raise WeaveError(
                 "--balance auto needs evaluation suites (commit with --eval, or --balance-suite)"
             )
+        # Targets come from the parents measured on the same calibration suite, so the ratio
+        # never mixes data splits.
+        on_ours = _evaluate_suites(repo, cal_suites, ours_ad, device)[0]
+        on_theirs = _evaluate_suites(repo, cal_suites, theirs_ad, device)[0]
         targets = {
-            k: max(ours_c.metrics.get(k, 0.0), theirs_c.metrics.get(k, 0.0))
-            for k in set(ours_c.metrics) | set(theirs_c.metrics)
+            k: max(on_ours.get(k, 0.0), on_theirs.get(k, 0.0))
+            for k in set(on_ours) | set(on_theirs)
             if k.endswith(f"/{balance_metric}") or k == balance_metric
         }
         targets = {k: v for k, v in targets.items() if v > 0}
         if not targets:
-            raise WeaveError(f"no parent reports a positive {balance_metric!r} to calibrate against")
+            raise WeaveError(f"no parent reports a positive {balance_metric!r} on the calibration suite")
         chosen_b, calibration = calibrate_balance(
             lambda b: _evaluate_suites(repo, cal_suites, do_merge(b).adapter, device)[0], targets
         )
@@ -615,10 +619,6 @@ def blame_cmd(
         c = repo.read_commit(result.origin)
         top = result.groups[0].group
         console.print(f"{top}: drop first appears in [yellow]{short(result.origin)}[/] {escape(c.message)}")
-
-
-if __name__ == "__main__":
-    app()
 
 
 @app.command("lease")
@@ -875,3 +875,7 @@ def replay_cmd(rev: str = typer.Argument("HEAD", help="Merge commit to re-derive
         console.print(f"replayed {short(cid)} bit-for-bit; the commit was edited after the merge was staged")
         return
     console.print(f"replayed {short(cid)} bit-for-bit: {len(tree)} layers, result {digest[:12]}")
+
+
+if __name__ == "__main__":  # keep last: every command must be registered before app() runs
+    app()
