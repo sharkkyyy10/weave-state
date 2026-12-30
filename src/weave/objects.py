@@ -64,6 +64,7 @@ class Commit:
     time: int
     metrics: dict[str, float] = field(default_factory=dict)
     suite: str | None = None
+    recipe: dict[str, Any] | None = None  # how a merge commit was made (see weave replay)
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -76,6 +77,8 @@ class Commit:
         }
         if self.suite is not None:
             out["suite"] = self.suite
+        if self.recipe is not None:
+            out["recipe"] = self.recipe
         return out
 
     def encode(self) -> bytes:
@@ -95,4 +98,5 @@ class Commit:
             time=int(data["time"]),
             metrics={str(k): float(v) for k, v in data.get("metrics", {}).items()},
             suite=data.get("suite"),
+            recipe=data.get("recipe"),
         )

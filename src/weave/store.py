@@ -292,6 +292,7 @@ class Repo:
         extra_parents: tuple[str, ...] = (),
         tree: dict[str, str] | None = None,
         timestamp: int | None = None,
+        recipe: dict[str, Any] | None = None,
     ) -> str:
         head = self.head_commit()
         parents = ((head,) if head else ()) + extra_parents
@@ -303,6 +304,7 @@ class Repo:
             time=now() if timestamp is None else timestamp,
             metrics=dict(metrics or {}),
             suite=suite,
+            recipe=recipe,
         )
         cid = self.write_commit(commit)
         self.update_head(cid, expect=head)
@@ -335,12 +337,23 @@ class Repo:
         path = self.dir / "MERGE_HEAD"
         return path.read_text().strip() if path.exists() else None
 
-    def set_merge_head(self, cid: str | None) -> None:
+    def set_merge_head(self, cid: str | None, recipe: dict[str, Any] | None = None) -> None:
         path = self.dir / "MERGE_HEAD"
+        recipe_path = self.dir / "MERGE_RECIPE"
         if cid is None:
             path.unlink(missing_ok=True)
+            recipe_path.unlink(missing_ok=True)
         else:
             _atomic_write(path, f"{cid}\n".encode())
+            if recipe is not None:
+                _atomic_write(recipe_path, (json.dumps(recipe, indent=2, sort_keys=True) + "\n").encode())
+            else:
+                recipe_path.unlink(missing_ok=True)
+
+    def merge_recipe(self) -> dict[str, Any] | None:
+        path = self.dir / "MERGE_RECIPE"
+        data: dict[str, Any] | None = json.loads(path.read_text()) if path.exists() else None
+        return data
 
     # ---- revisions ----------------------------------------------------------------------
     def resolve(self, rev: str) -> str:

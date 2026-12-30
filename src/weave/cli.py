@@ -14,6 +14,7 @@ from rich.markup import escape
 
 from weave import __version__
 from weave.adapter import AdapterFormatError, load_adapter, save_adapter
+from weave.evaluate import tree_digest
 from weave.store import Repo, WeaveError
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Version control for LoRA adapters.")
@@ -127,7 +128,12 @@ def commit(
         for line in result.lines():
             console.print(line)
     pending = repo.merge_head()
-    cid = repo.commit(message, metrics=metrics, suite=suite_rel, extra_parents=(pending,) if pending else ())
+    recipe = repo.merge_recipe() if pending else None
+    if recipe is not None and recipe.get("result") != tree_digest(repo.read_index()):
+        recipe = {**recipe, "edited_after_merge": True}
+    cid = repo.commit(
+        message, metrics=metrics, suite=suite_rel, extra_parents=(pending,) if pending else (), recipe=recipe
+    )
     repo.set_merge_head(None)
     console.print(escape(f"[{repo.head_ref() or 'detached'} {short(cid)}] {message}"))
 
@@ -466,16 +472,35 @@ def merge(
             console.print(mt)
 
     tree = repo.write_tree(result.adapter)
+    recipe = {
+        "version": 1,
+        "weave": __version__,
+        "ours": head,
+        "theirs": other,
+        "base": base_id,
+        "strategy": strategy,
+        "layer_strategies": [list(o) for o in overrides],
+        "threshold": conflict_threshold,
+        "max_rank": max_rank,
+        "balance": chosen_b,
+        "profiles": {
+            "ours": _file_sha(repo.profile_path(head)),
+            "theirs": _file_sha(repo.profile_path(other)),
+        }
+        if profiles
+        else None,
+        "result": tree_digest(tree),
+    }
     if no_commit:
         repo.write_index(tree)
-        repo.set_merge_head(other)
+        repo.set_merge_head(other, recipe)
         if not as_json:
             console.print("merge staged; record it with `weave commit -m ...`")
         return
     branch_name = repo.head_ref() or short(head)
     msg = message or f"merge {rev} into {branch_name}"
     repo.write_index(tree)
-    cid = repo.commit(msg, metrics=metrics, suite=suite_rel, extra_parents=(other,))
+    cid = repo.commit(msg, metrics=metrics, suite=suite_rel, extra_parents=(other,), recipe=recipe)
     repo.set_merge_head(None)
     if not as_json:
         console.print(escape(f"[{branch_name} {short(cid)}] {msg}"))
@@ -791,3 +816,62 @@ def profile_cmd(
     console.print(
         f"profiled {short(cid)}: {len(prof.layers)} layers, {prof.batches} batches -> {_rel(repo, path)}"
     )
+
+
+def _file_sha(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@app.command("replay")
+@friendly
+def replay_cmd(rev: str = typer.Argument("HEAD", help="Merge commit to re-derive.")) -> None:
+    """Re-run a merge from its recorded recipe and check the result is bit-for-bit identical."""
+    from weave.adapter import Adapter
+    from weave.merge import merge_adapters
+
+    repo = Repo.find()
+    cid = repo.resolve(rev)
+    commit = repo.read_commit(cid)
+    recipe = commit.recipe
+    if not recipe:
+        raise WeaveError(f"{short(cid)} has no merge recipe (made by an older weave, or not a merge)")
+    if recipe.get("version") != 1:
+        raise WeaveError(f"unsupported recipe version {recipe.get('version')!r}")
+    profiles = None
+    if recipe.get("profiles"):
+        loaded = []
+        for side in ("ours", "theirs"):
+            path = repo.profile_path(recipe[side])
+            if not path.exists() or _file_sha(path) != recipe["profiles"][side]:
+                raise WeaveError(f"the {side} profile changed or is missing since the merge; cannot replay")
+            prof = repo.read_profile(recipe[side])
+            assert prof is not None
+            loaded.append(prof)
+        profiles = (loaded[0], loaded[1])
+    base = repo.read_tree(repo.read_commit(recipe["base"]).tree) if recipe.get("base") else Adapter()
+    result = merge_adapters(
+        repo.adapter_at(recipe["ours"]),
+        repo.adapter_at(recipe["theirs"]),
+        base,
+        strategy=recipe["strategy"],
+        layer_strategies=[(p, s) for p, s in recipe["layer_strategies"]],
+        threshold=float(recipe["threshold"]),
+        max_rank=int(recipe["max_rank"]),
+        profiles=profiles,
+        balance=float(recipe["balance"]),
+    )
+    from weave.objects import encode_layer, sha256
+
+    tree = {n: sha256(encode_layer(result.adapter[n])) for n in result.adapter.names()}
+    digest = tree_digest(tree)
+    if digest != recipe["result"]:
+        console.print(
+            f"[bold red]mismatch:[/] replay gives {digest[:12]}, recipe recorded {recipe['result'][:12]}"
+        )
+        raise typer.Exit(1)
+    if recipe.get("edited_after_merge") or tree_digest(commit.tree) != digest:
+        console.print(f"replayed {short(cid)} bit-for-bit; the commit was edited after the merge was staged")
+        return
+    console.print(f"replayed {short(cid)} bit-for-bit: {len(tree)} layers, result {digest[:12]}")
