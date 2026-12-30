@@ -1,0 +1,426 @@
+{
+  "schema": 1,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "summary": {
+    "spearman_crosstalk_vs_damage": {
+      "min": 0.3687,
+      "max": 0.88,
+      "mean": 0.7339
+    },
+    "spearman_omega_vs_damage": {
+      "min": -0.5283,
+      "max": 0.2406,
+      "mean": -0.1749
+    },
+    "flagged_damage_share": {
+      "min": 0.4811,
+      "max": 0.9144,
+      "mean": 0.734
+    },
+    "single_acc": {
+      "reverse": {
+        "min": 0.041,
+        "max": 0.9727,
+        "mean": 0.5109
+      },
+      "arith": {
+        "min": 0.793,
+        "max": 1.0,
+        "mean": 0.9545
+      }
+    },
+    "acc": {
+      "sum": {
+        "reverse": {
+          "min": 0.0039,
+          "max": 0.332,
+          "mean": 0.1127
+        },
+        "arith": {
+          "min": 0.0234,
+          "max": 0.4844,
+          "mean": 0.166
+        }
+      },
+      "ties": {
+        "reverse": {
+          "min": 0.0,
+          "max": 0.0137,
+          "mean": 0.0025
+        },
+        "arith": {
+          "min": 0.0039,
+          "max": 0.166,
+          "mean": 0.0586
+        }
+      },
+      "leased": {
+        "reverse": {
+          "min": 0.0,
+          "max": 0.5,
+          "mean": 0.226
+        },
+        "arith": {
+          "min": 0.0,
+          "max": 0.791,
+          "mean": 0.2522
+        }
+      },
+      "regmean": {
+        "reverse": {
+          "min": 0.0156,
+          "max": 0.5547,
+          "mean": 0.2631
+        },
+        "arith": {
+          "min": 0.1719,
+          "max": 0.7461,
+          "mean": 0.3778
+        }
+      },
+      "auto+profiles": {
+        "reverse": {
+          "min": 0.0156,
+          "max": 0.5664,
+          "mean": 0.1992
+        },
+        "arith": {
+          "min": 0.041,
+          "max": 0.5977,
+          "mean": 0.2765
+        }
+      }
+    },
+    "regmean_beats_leased_worst_task": 6,
+    "regmean_at_least_auto_profiles_worst_task": 7
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "single_acc": {
+        "reverse": 0.9727,
+        "arith": 0.9707
+      },
+      "spearman_crosstalk_vs_damage": 0.7504,
+      "spearman_omega_vs_damage": 0.1691,
+      "flagged": [
+        "model.layers.0.attn.q",
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q",
+        "model.layers.1.attn.v",
+        "model.layers.1.mlp.up",
+        "model.layers.3.attn.q"
+      ],
+      "flagged_damage_share": 0.6636,
+      "balance": 0.7,
+      "acc": {
+        "sum": {
+          "reverse": 0.332,
+          "arith": 0.4844
+        },
+        "ties": {
+          "reverse": 0.0137,
+          "arith": 0.0195
+        },
+        "leased": {
+          "reverse": 0.1367,
+          "arith": 0.248
+        },
+        "regmean": {
+          "reverse": 0.5547,
+          "arith": 0.6445
+        },
+        "auto+profiles": {
+          "reverse": 0.5664,
+          "arith": 0.498
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 2,
+      "single_acc": {
+        "reverse": 0.041,
+        "arith": 1.0
+      },
+      "spearman_crosstalk_vs_damage": 0.88,
+      "spearman_omega_vs_damage": -0.5283,
+      "flagged": [
+        "model.layers.0.attn.v",
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q",
+        "model.layers.2.attn.v"
+      ],
+      "flagged_damage_share": 0.4811,
+      "balance": 0.6,
+      "acc": {
+        "sum": {
+          "reverse": 0.0137,
+          "arith": 0.0996
+        },
+        "ties": {
+          "reverse": 0.0,
+          "arith": 0.0039
+        },
+        "leased": {
+          "reverse": 0.0,
+          "arith": 0.0
+        },
+        "regmean": {
+          "reverse": 0.0156,
+          "arith": 0.1855
+        },
+        "auto+profiles": {
+          "reverse": 0.0156,
+          "arith": 0.0723
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 3,
+      "single_acc": {
+        "reverse": 0.8086,
+        "arith": 0.9277
+      },
+      "spearman_crosstalk_vs_damage": 0.867,
+      "spearman_omega_vs_damage": -0.2197,
+      "flagged": [
+        "model.layers.0.attn.q",
+        "model.layers.0.attn.v",
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q"
+      ],
+      "flagged_damage_share": 0.843,
+      "balance": 0.8,
+      "acc": {
+        "sum": {
+          "reverse": 0.3086,
+          "arith": 0.0234
+        },
+        "ties": {
+          "reverse": 0.002,
+          "arith": 0.0605
+        },
+        "leased": {
+          "reverse": 0.5,
+          "arith": 0.168
+        },
+        "regmean": {
+          "reverse": 0.2656,
+          "arith": 0.1719
+        },
+        "auto+profiles": {
+          "reverse": 0.2012,
+          "arith": 0.1602
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 4,
+      "single_acc": {
+        "reverse": 0.3965,
+        "arith": 0.998
+      },
+      "spearman_crosstalk_vs_damage": 0.673,
+      "spearman_omega_vs_damage": -0.1552,
+      "flagged": [
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q",
+        "model.layers.1.attn.v",
+        "model.layers.1.mlp.up",
+        "model.layers.3.attn.q"
+      ],
+      "flagged_damage_share": 0.9144,
+      "balance": 0.7,
+      "acc": {
+        "sum": {
+          "reverse": 0.0098,
+          "arith": 0.2285
+        },
+        "ties": {
+          "reverse": 0.002,
+          "arith": 0.1191
+        },
+        "leased": {
+          "reverse": 0.1348,
+          "arith": 0.791
+        },
+        "regmean": {
+          "reverse": 0.3262,
+          "arith": 0.7461
+        },
+        "auto+profiles": {
+          "reverse": 0.2773,
+          "arith": 0.5977
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 5,
+      "single_acc": {
+        "reverse": 0.2109,
+        "arith": 0.9961
+      },
+      "spearman_crosstalk_vs_damage": 0.3687,
+      "spearman_omega_vs_damage": 0.2406,
+      "flagged": [
+        "model.layers.1.attn.q",
+        "model.layers.1.attn.v",
+        "model.layers.2.attn.v",
+        "model.layers.3.attn.q"
+      ],
+      "flagged_damage_share": 0.5902,
+      "balance": 0.7,
+      "acc": {
+        "sum": {
+          "reverse": 0.0039,
+          "arith": 0.0332
+        },
+        "ties": {
+          "reverse": 0.0,
+          "arith": 0.0059
+        },
+        "leased": {
+          "reverse": 0.2949,
+          "arith": 0.0449
+        },
+        "regmean": {
+          "reverse": 0.041,
+          "arith": 0.1855
+        },
+        "auto+profiles": {
+          "reverse": 0.0234,
+          "arith": 0.041
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 6,
+      "single_acc": {
+        "reverse": 0.3809,
+        "arith": 0.793
+      },
+      "spearman_crosstalk_vs_damage": 0.7365,
+      "spearman_omega_vs_damage": -0.2092,
+      "flagged": [
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q",
+        "model.layers.1.attn.v",
+        "model.layers.2.attn.v",
+        "model.layers.3.attn.q",
+        "model.layers.3.attn.v"
+      ],
+      "flagged_damage_share": 0.8472,
+      "balance": 0.7,
+      "acc": {
+        "sum": {
+          "reverse": 0.0078,
+          "arith": 0.1797
+        },
+        "ties": {
+          "reverse": 0.0,
+          "arith": 0.166
+        },
+        "leased": {
+          "reverse": 0.0918,
+          "arith": 0.0742
+        },
+        "regmean": {
+          "reverse": 0.1797,
+          "arith": 0.2344
+        },
+        "auto+profiles": {
+          "reverse": 0.0859,
+          "arith": 0.2363
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    },
+    {
+      "seed": 7,
+      "single_acc": {
+        "reverse": 0.7656,
+        "arith": 0.9961
+      },
+      "spearman_crosstalk_vs_damage": 0.8617,
+      "spearman_omega_vs_damage": -0.5214,
+      "flagged": [
+        "model.layers.0.attn.q",
+        "model.layers.0.mlp.up",
+        "model.layers.1.attn.q"
+      ],
+      "flagged_damage_share": 0.7983,
+      "balance": 0.8,
+      "acc": {
+        "sum": {
+          "reverse": 0.1133,
+          "arith": 0.1133
+        },
+        "ties": {
+          "reverse": 0.0,
+          "arith": 0.0352
+        },
+        "leased": {
+          "reverse": 0.4238,
+          "arith": 0.4395
+        },
+        "regmean": {
+          "reverse": 0.459,
+          "arith": 0.4766
+        },
+        "auto+profiles": {
+          "reverse": 0.2246,
+          "arith": 0.3301
+        }
+      },
+      "platform": {
+        "python": "3.14.8",
+        "torch": "2.15.0+cpu",
+        "machine": "x86_64",
+        "system": "Linux"
+      }
+    }
+  ]
+}

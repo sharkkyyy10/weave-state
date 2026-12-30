@@ -68,7 +68,7 @@ Single-task accuracy: reverse 76.6%, arith 99.6% (exact match on 512 held-out ex
 | `regmean` (profiles, balance chosen on probe data) | 45.9% | 47.7% | 60.0% / 47.9% | 0 |
 | `auto` with profiles (RegMean on SEMANTIC layers) | 22.5% | 33.0% | 29.3% / 33.1% | 0 |
 
-Semantic conflicts: predicted crosstalk ranks the measured single-layer damage with Spearman 0.86 over 24 (layer, task) pairs, against -0.52 for weight-space overlap ω. The 3 layers flagged SEMANTIC carry 79.8% of the measured damage. RegMean's balance (0.8) was chosen on probe batches, not on the test batches above.
+Semantic conflicts, over 7 seeds (1-7, `seeds.json`): predicted crosstalk ranks the measured single-layer damage with Spearman 0.37 to 0.88 (mean 0.73); weight-space overlap ω scores -0.53 to 0.24 (mean -0.17), which is uninformative. The share of damage in the layers flagged SEMANTIC varies from 48.1% to 91.4%, so it is not a stable headline. RegMean's worst task beats the leased merge's in 6 of 7 seeds and matches or beats `auto` with profiles in 7 of 7. The table is one seed: the reverse adapter alone reaches 4.1% to 97.3% depending on the seed. RegMean's balance was chosen on probe batches, not on the test batches.
 
 Leased rows are relative to the leased single adapters (reverse 79.9%, arith 95.7%). Leases are disjoint to 2e-16 and the leased merge's largest overlap is ω = 3e-15, but the plan's 95% retention target is **not met**.
 
@@ -82,15 +82,15 @@ What the numbers say:
 - Weight-space overlap stays far below the conflict threshold in every layer, yet every merge strategy loses most of both tasks. Low `ω` means the deltas use different directions; it does not mean the merged model works, because each adapter still acts on the other task's inputs. That is why every merge also runs both evaluation suites.
 - Subspace leases make the overlap exactly zero and lift both tasks' merged accuracy well above the naive sum (table above), but in this 128-wide model the two tasks' activations share almost every direction after the first block, so leased merges keep about half of each task.
 - The forecast, made before training, predicts the rising read-and-write sharing in deeper blocks that limits leased merges.
-- Behavior profiles see what overlap misses: the predicted crosstalk ranks the measured damage well while overlap ranks it backwards, and the layers it flags as SEMANTIC carry most of the damage (numbers above). Damage concentrates in the first two blocks, where a change travels through the most downstream computation.
-- RegMean with a probe-calibrated balance keeps the most of both tasks of any merge here without retraining, beating the leased merge, which needed coordinated training. Applying RegMean only to the SEMANTIC layers does worse than applying it everywhere.
+- Behavior profiles see what overlap misses: across seeds the predicted crosstalk ranks the measured damage moderately to well, while overlap is uninformative (numbers above). How much of the damage the flagged layers carry swings widely from seed to seed. The flagged layers sit in the first four blocks in every seed, where a change travels through the most downstream computation.
+- RegMean with a probe-calibrated balance usually keeps the most of the worse-off task without retraining: it beats the leased merge, which needed coordinated training, in most seeds but not all (counts above). Applying RegMean only to the SEMANTIC layers never does better than applying it everywhere.
 
 ## Honest limits
 
 - The tiny model is a controlled testbed. Results on large models must be measured, not assumed from it.
 - The plan's 95% retention target for leased merges and the oracle's acceptance numbers are **not met** on it; both are reported above as measured, and the oracle stays off by default.
-- Results reproduce bit-for-bit on the same platform; across CPUs and torch versions accuracies can move by a few examples.
-- The crosstalk predictor is validated on one model and one pair of tasks, against single-layer damage; it ranks layers, and its absolute values are not calibrated loss changes.
+- Results reproduce bit-for-bit only on the same platform and torch version. Elsewhere, expect them to move as much as they do between seeds: the reverse adapter alone ranges over 4% to 97% across seeds, because whether it learns the task at all depends on small numeric differences. Compare runs by their seed spread, never by one seed's numbers.
+- The crosstalk predictor is validated on one tiny model and one pair of tasks, over 7 seeds, against single-layer damage; it ranks layers, and its absolute values are not calibrated loss changes. The study on pretrained models is in [`experiments/real/`](experiments/real/).
 - Profiles hold second moments of activations and gradients, not examples, but any statistic of data can reveal something about it: share them like the probe data they came from.
 - Every deviation from the build plan is listed in [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md).
 

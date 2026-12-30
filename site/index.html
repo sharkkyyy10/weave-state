@@ -103,6 +103,7 @@
         </p>
         <div id="semantic-chart"></div>
         <p id="semantic-facts"></p>
+        <p id="semantic-seeds"></p>
         <p class="source">Builds on K-FAC (<a href="https://arxiv.org/abs/1503.05671">Martens &amp; Grosse</a>) and
           RegMean (<a href="https://arxiv.org/abs/2212.09849">Jin et al.</a>). Damage is measured by adding the other
           adapter's change in one layer only. Data: <a href="/data/experiment.json">experiment.json</a>
@@ -173,8 +174,9 @@
           <li>Leases make overlap exactly zero, but they constrain only which inputs an adapter reads. From the second
             block on, this 128-wide model's activations for the two tasks share almost every direction, so leased
             merges keep about half of each task, not the 95% the plan targeted.</li>
-          <li>Determinism is bit-for-bit on one platform; across CPUs and torch versions accuracies can move by a few
-            examples.</li>
+          <li>Determinism is bit-for-bit only on one platform and torch version. Elsewhere results move as much as
+            between seeds, and the reverse adapter alone ranges from 4% to 97% across seeds, so compare seed spreads,
+            not one seed.</li>
         </ul>
       </section>
 

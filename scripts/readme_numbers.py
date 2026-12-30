@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "site" / "public" / "data"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 LABELS = {
     "sum": "`sum` (naive)",
@@ -55,18 +56,31 @@ def render(exp: dict) -> str:
             f"| {LABELS.get(name, name)} | {pct(row['acc']['reverse'])} | {pct(row['acc']['arith'])} | "
             f"{pct(row['retained']['reverse'])} / {pct(row['retained']['arith'])} | {row['conflicts']} |"
         )
-    sem = exp.get("semantic")
-    if sem:
-        n_pairs = len(sem["points"])
-        rho_ct, rho_om = sem["spearman_crosstalk_vs_damage"], sem["spearman_omega_vs_damage"]
-        n_flag, share = len(sem["flagged"]), pct(sem["flagged_damage_share"])
+    seeds_path = DATA / "seeds.json"
+    if exp.get("semantic") and seeds_path.exists():
+        sw = json.loads(seeds_path.read_text())
+        sm, n = sw["summary"], len(sw["seeds"])
+        ct, om, fl = (
+            sm[k]
+            for k in ("spearman_crosstalk_vs_damage", "spearman_omega_vs_damage", "flagged_damage_share")
+        )
+        rev = sm["single_acc"]["reverse"]
+
+        def rng(x: dict[str, float]) -> str:
+            return f"{x['min']:.2f} to {x['max']:.2f} (mean {x['mean']:.2f})"
+
+        seeds = f"{sw['seeds'][0]}-{sw['seeds'][-1]}"
+        beats, keeps = sm["regmean_beats_leased_worst_task"], sm["regmean_at_least_auto_profiles_worst_task"]
         lines += [
             "",
-            f"Semantic conflicts: predicted crosstalk ranks the measured single-layer damage with "
-            f"Spearman {rho_ct:.2f} over {n_pairs} (layer, task) pairs, against {rho_om:.2f} for "
-            f"weight-space overlap ω. "
-            f"The {n_flag} layers flagged SEMANTIC carry {share} of the measured damage. RegMean's balance "
-            f"({sem['balance']['chosen']:.1f}) was chosen on probe batches, not on the test batches above.",
+            f"Semantic conflicts, over {n} seeds ({seeds}, `seeds.json`): predicted crosstalk ranks the "
+            f"measured single-layer damage with Spearman {rng(ct)}; weight-space overlap ω scores "
+            f"{rng(om)}, which is uninformative. The share of damage in the layers flagged SEMANTIC "
+            f"varies from {pct(fl['min'])} to {pct(fl['max'])}, so it is not a stable headline. "
+            f"RegMean's worst task beats the leased merge's in {beats} of {n} seeds and matches or "
+            f"beats `auto` with profiles in {keeps} of {n}. The table is one seed: the reverse adapter "
+            f"alone reaches {pct(rev['min'])} to {pct(rev['max'])} depending on the seed. RegMean's "
+            "balance was chosen on probe batches, not on the test batches.",
         ]
     lease = exp.get("leases")
     if lease:

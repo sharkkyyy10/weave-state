@@ -37,6 +37,23 @@ export interface SemanticBlock {
   balance: { chosen: number; on: string; trials: { balance: number; worst_retention: number }[] };
 }
 
+export interface Spread {
+  min: number;
+  max: number;
+  mean: number;
+}
+
+export interface Seeds {
+  seeds: number[];
+  summary: {
+    spearman_crosstalk_vs_damage: Spread;
+    spearman_omega_vs_damage: Spread;
+    flagged_damage_share: Spread;
+    single_acc: Record<Task, Spread>;
+    regmean_beats_leased_worst_task: number;
+  };
+}
+
 export interface Experiment {
   command: string;
   quick: boolean;

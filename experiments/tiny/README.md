@@ -60,8 +60,10 @@ Every random draw goes through `weave.rng`; torch runs with `use_deterministic_a
 and one intra-op thread per process. The two adapters train in separate processes (each single
 threaded) so the full run fits the time budget; that does not change any result. On the same
 platform (CPU, torch version, Python version) the outputs are bit-for-bit identical apart from
-the `timing_s` field. Across platforms, floating-point reductions in BLAS differ, so accuracies
-may move by a few examples; regenerate the files rather than comparing them across machines.
+the `timing_s` field. Across platforms and torch versions, floating-point reductions differ and
+training can land somewhere else entirely: across seeds the reverse adapter alone ranges from 4%
+to 97%. Regenerate the files rather than comparing them across machines, and judge a result by
+its spread over seeds (`python scripts/seed_sweep.py`, which writes `site/public/data/seeds.json`).
 
 The full run also writes `experiments/tiny/.cache/` (base model and both adapters, git-ignored),
 which `suite.yaml` uses so you can try the CLI on real adapters:

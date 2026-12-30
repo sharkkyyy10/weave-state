@@ -109,7 +109,10 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     p.add_argument("--quick", action="store_true", help="200-step smoke run")
     p.add_argument("--out", type=Path, default=ROOT / "site" / "public" / "data")
     p.add_argument("--workers", type=int, default=4, help="parallel single-threaded training processes")
+    p.add_argument("--seed", type=int, default=SEED_DEFAULT, help="seed for the base, adapters and data")
     args = p.parse_args(argv)
+    global SEED
+    SEED = args.seed
     cfg = QUICK if args.quick else FULL
     deterministic(1)
     timing: dict[str, float] = {}

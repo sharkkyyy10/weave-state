@@ -76,3 +76,12 @@ Everything below differs from `docs/BUILD_PLAN.md`, with the reason. Measured va
   is selected with those numbers; RegMean's balance is chosen on separate probe batches.
 - **`python -m weave.cli` registered only the first commands:** the `__main__` guard sat in the
   middle of the file. Moved to the end, with a test that runs the module form.
+- **Single-seed semantic numbers were overstated:** v1.1 quoted one seed (Spearman 0.86, 79.8% of
+  damage in the flagged layers, overlap "ranking it backwards"). Over seeds 1-7 the crosstalk
+  Spearman ranges widely, overlap averages near zero, and the flagged-damage share swings from
+  under half to over nine tenths. The README and site now quote the range from
+  `site/public/data/seeds.json` (`python scripts/seed_sweep.py`), the table stays one seed and says
+  so, and a test keeps every hand-written copy of the range in step with that file.
+- **Reproducibility note was too optimistic:** "accuracies can move by a few examples" across
+  platforms was wrong for this model, whose reverse adapter alone ranges from near 0% to near 100%
+  across seeds. On one machine torch 2.14.1 and 2.15.0 still agree bit for bit.

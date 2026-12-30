@@ -81,6 +81,10 @@ test("semantic conflicts: scatter and facts come from experiment.json, flagged l
     sm.points.filter((p: { layer: string }) => sm.flagged.includes(p.layer)).length,
   );
   await expect(page.locator("#semantic-facts")).toContainText(sm.spearman_crosstalk_vs_damage.toFixed(2));
+  const sw = await (await page.request.get("/data/seeds.json")).json();
+  const ct = sw.summary.spearman_crosstalk_vs_damage;
+  await expect(page.locator("#semantic-seeds")).toContainText(`${ct.min.toFixed(2)} to ${ct.max.toFixed(2)}`);
+  await expect(page.locator("#semantic-seeds")).toContainText(`Over ${sw.seeds.length} seeds`);
   const flagged = conflicts.layers.filter((l: { semantic: boolean }) => l.semantic).length;
   await expect(page.locator(".heatmap td.status-semantic")).toHaveCount(flagged);
 });

@@ -4,7 +4,7 @@ import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "./styles.css";
 import { renderBars } from "./bars";
-import type { Conflicts, Experiment } from "./data";
+import type { Conflicts, Experiment, Seeds, Spread } from "./data";
 import { loadJson } from "./data";
 import { pct } from "./format";
 import { renderHeatmap } from "./heatmap";
@@ -59,13 +59,27 @@ loadJson<Experiment>("/data/experiment.json")
       const sm = exp.semantic;
       const regmean = rows.regmean;
       renderSemantic(byId("semantic-chart"), sm);
+      const seedOf = exp.seeds.base;
+      const regmeanText = regmean
+        ? ` RegMean with its balance chosen on probe batches (${sm.balance.chosen.toFixed(1)}) keeps ${pct(regmean.acc.reverse)} / ${pct(regmean.acc.arith)} in this seed, with no retraining.`
+        : "";
       byId("semantic-facts").textContent =
-        `Across ${sm.points.length} (layer, task) pairs the predicted crosstalk ranks the measured damage with Spearman ${sm.spearman_crosstalk_vs_damage.toFixed(2)}; ` +
-        `weight-space overlap ω manages ${sm.spearman_omega_vs_damage.toFixed(2)}. ` +
-        `The ${sm.flagged.length} layers flagged SEMANTIC (squares) carry ${pct(sm.flagged_damage_share)} of the measured damage.` +
-        (regmean
-          ? ` RegMean with its balance chosen on probe batches (${sm.balance.chosen.toFixed(1)}) keeps ${pct(regmean.acc.reverse)} / ${pct(regmean.acc.arith)}, with no retraining.`
-          : "");
+        `The chart is seed ${seedOf}: ${sm.points.length} (layer, task) pairs, crosstalk Spearman ${sm.spearman_crosstalk_vs_damage.toFixed(2)}.` +
+        regmeanText;
+      loadJson<Seeds>("/data/seeds.json")
+        .then((sw) => {
+          const s = sw.summary;
+          const r = (x: Spread, f: (v: number) => string) => `${f(x.min)} to ${f(x.max)} (mean ${f(x.mean)})`;
+          const two = (v: number) => v.toFixed(2);
+          byId("semantic-seeds").textContent =
+            `Over ${sw.seeds.length} seeds, crosstalk ranks the measured damage with Spearman ${r(s.spearman_crosstalk_vs_damage, two)}; ` +
+            `weight-space overlap ω scores ${r(s.spearman_omega_vs_damage, two)}, which is uninformative. ` +
+            `The flagged layers' share of the damage swings from ${pct(s.flagged_damage_share.min)} to ${pct(s.flagged_damage_share.max)}. ` +
+            `RegMean's worst task beats the leased merge's in ${s.regmean_beats_leased_worst_task} of ${sw.seeds.length} seeds.`;
+        })
+        .catch(() => {
+          byId("semantic-seeds").textContent = "Seed sweep unavailable.";
+        });
     }
     const lease = exp.leases;
     const leasedRow = rows.leased;

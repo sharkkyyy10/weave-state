@@ -181,3 +181,24 @@ def test_committed_semantic_results_are_self_consistent() -> None:
     for row in exp["strategies"]:
         if row["name"] in ("regmean", "auto+profiles"):
             assert row["balance"] == sem["balance"]["chosen"]
+
+
+def test_committed_seed_sweep_is_consistent() -> None:
+    """seeds.json summarises its own runs, contains the seed the table shows, and every hand-written
+    copy of its reverse-accuracy range agrees with it."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import seed_sweep
+
+    sw = json.loads((DATA / "seeds.json").read_text())
+    assert len(sw["seeds"]) >= 5 and sw["seeds"] == sorted(set(sw["seeds"]))
+    for key in ("spearman_crosstalk_vs_damage", "spearman_omega_vs_damage", "flagged_damage_share"):
+        assert sw["summary"][key] == seed_sweep.spread([r[key] for r in sw["runs"]])
+    exp = json.loads((DATA / "experiment.json").read_text())
+    shown = next(r for r in sw["runs"] if r["seed"] == exp["seeds"]["base"])
+    assert shown["spearman_crosstalk_vs_damage"] == exp["semantic"]["spearman_crosstalk_vs_damage"]
+    assert shown["flagged_damage_share"] == exp["semantic"]["flagged_damage_share"]
+    rev = sw["summary"]["single_acc"]["reverse"]
+    phrase = f"{round(100 * rev['min'])}% to {round(100 * rev['max'])}%"
+    for doc in ("README.md", "site/index.html", "experiments/tiny/README.md"):
+        text = " ".join((ROOT / doc).read_text().split())
+        assert phrase in text, f"{doc} should quote the reverse range as {phrase}"
