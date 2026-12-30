@@ -43,8 +43,20 @@ from weave.merge import merge_adapters
 from weave.oracle import CANDIDATES, MOONSHOT_DEFAULT, curvature, oracle
 
 SEED = SEED_DEFAULT
-FULL = {"pretrain_steps": 2000, "adapter_steps": 400, "eval_batches": 8, "eval_batch_size": 64}
-QUICK = {"pretrain_steps": 200, "adapter_steps": 40, "eval_batches": 2, "eval_batch_size": 64}
+FULL = {
+    "pretrain_steps": 2000,
+    "adapter_steps": 400,
+    "eval_batches": 8,
+    "eval_batch_size": 64,
+    "probe_batches": 32,
+}
+QUICK = {
+    "pretrain_steps": 200,
+    "adapter_steps": 40,
+    "eval_batches": 2,
+    "eval_batch_size": 64,
+    "probe_batches": 4,
+}
 STRATEGIES = ("sum", "ties", "orthogonal", "auto")
 THRESHOLD = 0.5
 SWEEP = (0.5, 0.25, 0.1, 0.05)
@@ -107,7 +119,8 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     # Forecast before any adapter is trained: gradient subspaces on 32 probe batches per task.
     t = time.perf_counter()
     grad_subs = {
-        task: gradient_subspaces(probe_gradients(model, None, task, n_batches=32), 8) for task in TASKS
+        task: gradient_subspaces(probe_gradients(model, None, task, n_batches=cfg["probe_batches"]), 8)
+        for task in TASKS
     }
     fc_rows = forecast(grad_subs["reverse"], grad_subs["arith"])
     timing["forecast"] = time.perf_counter() - t
@@ -204,7 +217,10 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     def probe_total(adapter: Any) -> float:
         return sum(evaluate(model, adapter, probe_sets[task])["loss"] for task in TASKS)
 
-    curv = {task: curvature(probe_gradients(model, reference, task, n_batches=32), 16) for task in TASKS}
+    curv = {
+        task: curvature(probe_gradients(model, reference, task, n_batches=cfg["probe_batches"]), 16)
+        for task in TASKS
+    }
     orc = oracle(
         adapters["reverse"], adapters["arith"], curv, reference, threshold=THRESHOLD, confirm=probe_total
     )
@@ -240,7 +256,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     )
     oracle_block = {
         "expansion_point": "sum",
-        "probe_batches": 32,
+        "probe_batches": cfg["probe_batches"],
         "candidates": list(CANDIDATES),
         "points": [
             {"strategy": n, "predicted": r4(predicted_uniform[n]), "actual": r4(actual_uniform[n])}
@@ -340,7 +356,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         },
         "oracle": oracle_block,
         "forecast": {
-            "probe_batches": 32,
+            "probe_batches": cfg["probe_batches"],
             "rank": 8,
             "spearman_vs_measured_omega": r4(
                 spearman(

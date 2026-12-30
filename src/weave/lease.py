@@ -107,7 +107,16 @@ class LeaseRegistry:
         return self.root / "leases.json"
 
     def basis_path(self, branch: str) -> Path:
-        return self.root / "leases" / f"{branch.replace('/', '__')}.safetensors"
+        from weave.store import ref_name_problem
+
+        problem = ref_name_problem(branch)
+        if problem is not None:
+            raise LeaseError(f"invalid branch name {branch!r}: {problem}")
+        folder = (self.root / "leases").resolve()
+        path = (folder / f"{branch.replace('/', '__')}.safetensors").resolve()
+        if path.parent != folder:  # defence in depth: never write outside .weave/leases
+            raise LeaseError(f"branch name {branch!r} escapes the lease folder")
+        return path
 
     @staticmethod
     def load(weave_dir: str | Path, seed: int = 0) -> LeaseRegistry:
@@ -157,6 +166,7 @@ class LeaseRegistry:
         """
         if rank < 1:
             raise LeaseError("rank must be at least 1")
+        self.basis_path(branch)  # validates the name before anything is computed
         if branch in self.leases:
             raise LeaseError(f"branch {branch!r} already holds a lease (release it first)")
         for name, dim in layers.items():

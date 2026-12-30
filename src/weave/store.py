@@ -18,10 +18,60 @@ from weave.objects import Commit, compress, decode_layer, decompress, encode_lay
 
 WEAVE_DIR = ".weave"
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+MAX_REF_LEN = 200
+_ANY = object()  # "do not check the current value" for compare-and-swap ref updates
 
 
 class WeaveError(RuntimeError):
     """A user-facing error (bad revision, missing repository, ...)."""
+
+
+def ref_name_problem(name: str) -> str | None:
+    """Why ``name`` is not a valid branch name (git check-ref-format rules), or None if it is."""
+    if not name or len(name) > MAX_REF_LEN:
+        return f"must be 1 to {MAX_REF_LEN} characters"
+    if not BRANCH_RE.match(name):
+        return "may only contain letters, digits and . _ / -"
+    if name in ("HEAD", "@") or name.startswith("-"):
+        return "is reserved or starts with '-'"
+    if ".." in name or "//" in name or name.startswith("/") or name.endswith("/") or name.endswith("."):
+        return "contains '..' or '//', or starts or ends with '/' or ends with '.'"
+    for part in name.split("/"):
+        if part.startswith(".") or part.endswith(".lock"):
+            return "has a component starting with '.' or ending with '.lock'"
+    if re.fullmatch(r"[0-9a-f]{40,64}", name):
+        return "looks like a commit id"
+    return None
+
+
+def check_ref_name(name: str) -> str:
+    problem = ref_name_problem(name)
+    if problem is not None:
+        raise WeaveError(f"invalid branch name {name!r}: {problem}")
+    return name
+
+
+class _RefLock:
+    """An exclusive ``<ref>.lock`` file, like git's, so concurrent writers cannot lose updates."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.lock = path.with_name(path.name + ".lock")
+
+    def __enter__(self) -> _RefLock:
+        self.lock.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(self.lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            raise WeaveError(
+                f"{self.lock} exists: another weave process is updating this ref "
+                "(delete the file if no other process is running)"
+            ) from None
+        os.close(fd)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.lock.unlink(missing_ok=True)
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -158,6 +208,8 @@ class Repo:
         return sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file())
 
     def branch_commit(self, name: str) -> str | None:
+        if ref_name_problem(name) is not None:
+            return None  # never read a path built from an invalid (possibly traversing) name
         path = self.dir / "refs" / "heads" / name
         return path.read_text().strip() if path.exists() else None
 
@@ -167,26 +219,39 @@ class Repo:
             return self.branch_commit(text[len("ref: refs/heads/") :])
         return text
 
-    def set_branch(self, name: str, cid: str) -> None:
-        if not BRANCH_RE.match(name) or ".." in name or name.startswith("/") or name.endswith("/"):
-            raise WeaveError(f"invalid branch name {name!r}")
-        _atomic_write(self.dir / "refs" / "heads" / name, f"{cid}\n".encode())
+    def set_branch(self, name: str, cid: str, expect: object = _ANY) -> None:
+        """Point branch ``name`` at ``cid``. With ``expect`` (a commit id, or None for "must not
+        exist"), the update only happens if the branch still holds that value."""
+        check_ref_name(name)
+        path = self.dir / "refs" / "heads" / name
+        with _RefLock(path):
+            if expect is not _ANY:
+                current = path.read_text().strip() if path.exists() else None
+                if current != expect:
+                    raise WeaveError(f"branch {name!r} moved to {current} while this command ran; retry")
+            _atomic_write(path, f"{cid}\n".encode())
 
-    def update_head(self, cid: str) -> None:
-        """Advance whatever HEAD points at (branch or detached) to ``cid``."""
+    def update_head(self, cid: str, expect: object = _ANY) -> None:
+        """Advance whatever HEAD points at (branch or detached) to ``cid``, compare-and-swap
+        against ``expect`` when given."""
         branch = self.head_ref()
         if branch is None:
-            _atomic_write(self.dir / "HEAD", f"{cid}\n".encode())
+            path = self.dir / "HEAD"
+            with _RefLock(path):
+                if expect is not _ANY and path.read_text().strip() != expect:
+                    raise WeaveError("HEAD moved while this command ran; retry")
+                _atomic_write(path, f"{cid}\n".encode())
         else:
-            self.set_branch(branch, cid)
+            self.set_branch(branch, cid, expect)
 
     def create_branch(self, name: str, start: str | None = None) -> str:
+        check_ref_name(name)
         if self.branch_commit(name) is not None:
             raise WeaveError(f"branch {name!r} already exists")
         cid = self.resolve(start) if start else self.head_commit()
         if cid is None:
             raise WeaveError("cannot create a branch before the first commit")
-        self.set_branch(name, cid)
+        self.set_branch(name, cid, expect=None)
         return cid
 
     def checkout(self, target: str) -> str | None:
@@ -239,7 +304,7 @@ class Repo:
             suite=suite,
         )
         cid = self.write_commit(commit)
-        self.update_head(cid)
+        self.update_head(cid, expect=head)
         self.write_index(commit.tree)
         return cid
 

@@ -7,6 +7,7 @@ An adapter maps ``layer_name -> (A: r x in, B: out x r, alpha)`` and its weight 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +37,14 @@ class LoraLayer:
             raise AdapterFormatError("A and B must be matrices")
         if self.A.shape[0] != self.B.shape[1]:
             raise AdapterFormatError(f"rank mismatch: A is {tuple(self.A.shape)}, B is {tuple(self.B.shape)}")
+        if self.A.shape[0] < 1:
+            raise AdapterFormatError("rank must be at least 1")
+        if not (self.A.is_floating_point() and self.B.is_floating_point()):
+            raise AdapterFormatError(f"A and B must be floating point, got {self.A.dtype} and {self.B.dtype}")
+        if not math.isfinite(self.alpha):
+            raise AdapterFormatError(f"alpha must be finite, got {self.alpha}")
+        if not (bool(torch.isfinite(self.A).all()) and bool(torch.isfinite(self.B).all())):
+            raise AdapterFormatError("A and B must not contain NaN or infinite values")
 
     @property
     def rank(self) -> int:
