@@ -117,6 +117,26 @@ def render_size(size: str, rank: int) -> list[str]:
                 f"{add['spearman_all_vs_sum']:+.2f}.",
                 "",
             ]
+    rel = load(base / "reliability.json")
+    if rel:
+        r = rel["mean"]
+        lines += [
+            f"**Reliability retest on {r['examples']:.0f} test examples: {rel['verdict']}.** "
+            "The rule is in [README.md](README.md) and was pushed before the retest ran.",
+            "",
+            "| pair | halves of 128 agree (Spearman) | reliability at 256 | crosstalk | size "
+            "| crosstalk, corrected for noise |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        named = [(p.replace("__", ":"), v) for p, v in sorted(rel["pairs"].items())]
+        for name, v in [*named, ("**mean**", r)]:
+            cols = ("split_128", "reliability_256", "crosstalk", "size", "corrected")
+            lines.append(f"| {name} | " + " | ".join(f"{v[c]:+.3f}" for c in cols) + " |")
+        lines += [
+            "",
+            f"Two disjoint sets of 64 examples, the size of the first run, agree at {r['split_64']:+.3f}.",
+            "",
+        ]
     reps = [load(f) for f in sorted((base / "repair").glob("*.json"))]
     if reps:
         lines += [
