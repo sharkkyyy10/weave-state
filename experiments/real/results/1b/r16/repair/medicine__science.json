@@ -1,0 +1,147 @@
+{
+ "pair": [
+  "medicine",
+  "science"
+ ],
+ "chosen": {
+  "repair_crosstalk_k3": [
+   "L1.down_proj",
+   "L2.down_proj",
+   "L27.down_proj"
+  ],
+  "repair_crosstalk_k10": [
+   "L1.down_proj",
+   "L2.down_proj",
+   "L27.down_proj",
+   "L0.v_proj",
+   "L26.down_proj",
+   "L1.up_proj",
+   "L27.up_proj",
+   "L4.up_proj",
+   "L14.q_proj",
+   "L3.up_proj"
+  ],
+  "repair_size_k3": [
+   "L17.gate_proj",
+   "L2.gate_proj",
+   "L19.gate_proj"
+  ],
+  "repair_measured_k3": [
+   "L1.up_proj",
+   "L2.up_proj",
+   "L4.up_proj"
+  ]
+ },
+ "random": [
+  [
+   "L11.up_proj",
+   "L5.o_proj",
+   "L14.o_proj"
+  ],
+  [
+   "L23.up_proj",
+   "L1.up_proj",
+   "L2.gate_proj"
+  ],
+  [
+   "L19.gate_proj",
+   "L3.o_proj",
+   "L13.v_proj"
+  ],
+  [
+   "L21.v_proj",
+   "L2.q_proj",
+   "L18.o_proj"
+  ],
+  [
+   "L7.up_proj",
+   "L1.v_proj",
+   "L3.k_proj"
+  ]
+ ],
+ "cost": {
+  "sum": {
+   "medicine": 0.2664442262811175,
+   "science": 0.02526841611943692
+  },
+  "regmean": {
+   "medicine": 0.07538092489296433,
+   "science": 0.01025945304805398
+  },
+  "ties": {
+   "medicine": 0.1952923583984375,
+   "science": 0.02617530741243279
+  },
+  "repair_crosstalk_k3": {
+   "medicine": 0.23227164920440502,
+   "science": 0.027454946795080426
+  },
+  "repair_crosstalk_k10": {
+   "medicine": 0.2121411098329361,
+   "science": 0.026739686982244493
+  },
+  "repair_size_k3": {
+   "medicine": 0.2637012167030808,
+   "science": 0.02432453122913325
+  },
+  "repair_measured_k3": {
+   "medicine": 0.24615641620873063,
+   "science": 0.02353212160941881
+  },
+  "repair_random_k3_0": {
+   "medicine": 0.2642980784615554,
+   "science": 0.025067402766301095
+  },
+  "repair_random_k3_1": {
+   "medicine": 0.24602271128509012,
+   "science": 0.02426718850421089
+  },
+  "repair_random_k3_2": {
+   "medicine": 0.26505194195246284,
+   "science": 0.02518418303921688
+  },
+  "repair_random_k3_3": {
+   "medicine": 0.2660653669281867,
+   "science": 0.025359520545372605
+  },
+  "repair_random_k3_4": {
+   "medicine": 0.26705483301884714,
+   "science": 0.02497643690842849
+  },
+  "repair_random_k3": {
+   "medicine": 0.26169858632922843,
+   "science": 0.02497094635270599
+  }
+ },
+ "mean_cost": {
+  "sum": 0.14585632120027722,
+  "regmean": 0.042820188970509154,
+  "ties": 0.11073383290543515,
+  "repair_crosstalk_k3": 0.12986329799974272,
+  "repair_crosstalk_k10": 0.1194403984075903,
+  "repair_size_k3": 0.144012873966107,
+  "repair_measured_k3": 0.13484426890907472,
+  "repair_random_k3_0": 0.14468274061392825,
+  "repair_random_k3_1": 0.1351449498946505,
+  "repair_random_k3_2": 0.14511806249583986,
+  "repair_random_k3_3": 0.14571244373677966,
+  "repair_random_k3_4": 0.1460156349636378,
+  "repair_random_k3": 0.1433347663409672
+ },
+ "worst_cost": {
+  "sum": 0.2664442262811175,
+  "regmean": 0.07538092489296433,
+  "ties": 0.1952923583984375,
+  "repair_crosstalk_k3": 0.23227164920440502,
+  "repair_crosstalk_k10": 0.2121411098329361,
+  "repair_size_k3": 0.2637012167030808,
+  "repair_measured_k3": 0.24615641620873063,
+  "repair_random_k3_0": 0.2642980784615554,
+  "repair_random_k3_1": 0.24602271128509012,
+  "repair_random_k3_2": 0.26505194195246284,
+  "repair_random_k3_3": 0.2660653669281867,
+  "repair_random_k3_4": 0.26705483301884714,
+  "repair_random_k3": 0.26169858632922843
+ },
+ "seconds": 807.0
+}

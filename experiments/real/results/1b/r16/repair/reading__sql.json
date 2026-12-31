@@ -1,0 +1,147 @@
+{
+ "pair": [
+  "reading",
+  "sql"
+ ],
+ "chosen": {
+  "repair_crosstalk_k3": [
+   "L1.down_proj",
+   "L2.down_proj",
+   "L0.v_proj"
+  ],
+  "repair_crosstalk_k10": [
+   "L1.down_proj",
+   "L2.down_proj",
+   "L0.v_proj",
+   "L26.down_proj",
+   "L13.q_proj",
+   "L14.k_proj",
+   "L13.k_proj",
+   "L22.k_proj",
+   "L18.k_proj",
+   "L27.up_proj"
+  ],
+  "repair_size_k3": [
+   "L26.gate_proj",
+   "L23.gate_proj",
+   "L25.up_proj"
+  ],
+  "repair_measured_k3": [
+   "L27.up_proj",
+   "L22.k_proj",
+   "L17.k_proj"
+  ]
+ },
+ "random": [
+  [
+   "L11.up_proj",
+   "L5.o_proj",
+   "L14.o_proj"
+  ],
+  [
+   "L23.up_proj",
+   "L1.up_proj",
+   "L2.gate_proj"
+  ],
+  [
+   "L19.gate_proj",
+   "L3.o_proj",
+   "L13.v_proj"
+  ],
+  [
+   "L21.v_proj",
+   "L2.q_proj",
+   "L18.o_proj"
+  ],
+  [
+   "L7.up_proj",
+   "L1.v_proj",
+   "L3.k_proj"
+  ]
+ ],
+ "cost": {
+  "sum": {
+   "reading": 0.02345193227132164,
+   "sql": 0.4206379399497128
+  },
+  "regmean": {
+   "reading": 0.001606808538022253,
+   "sql": 0.002949325290657362
+  },
+  "ties": {
+   "reading": 0.011272516112396658,
+   "sql": 0.39408477128610103
+  },
+  "repair_crosstalk_k3": {
+   "reading": 0.021046060755632923,
+   "sql": 0.4216492951974361
+  },
+  "repair_crosstalk_k10": {
+   "reading": 0.01859548264655514,
+   "sql": 0.4236146498008593
+  },
+  "repair_size_k3": {
+   "reading": 0.023060433760933252,
+   "sql": 0.4218562639676608
+  },
+  "repair_measured_k3": {
+   "reading": 0.02057963108670885,
+   "sql": 0.42413327256603356
+  },
+  "repair_random_k3_0": {
+   "reading": 0.022986760346785817,
+   "sql": 0.4200325362075715
+  },
+  "repair_random_k3_1": {
+   "reading": 0.023180674124455125,
+   "sql": 0.41877227760630953
+  },
+  "repair_random_k3_2": {
+   "reading": 0.02320278554722882,
+   "sql": 0.4189584980349569
+  },
+  "repair_random_k3_3": {
+   "reading": 0.023081210039664013,
+   "sql": 0.41895382559511085
+  },
+  "repair_random_k3_4": {
+   "reading": 0.02311359903086785,
+   "sql": 0.420227103825857
+  },
+  "repair_random_k3": {
+   "reading": 0.023113005817800326,
+   "sql": 0.4193888482539611
+  }
+ },
+ "mean_cost": {
+  "sum": 0.22204493611051723,
+  "regmean": 0.0022780669143398075,
+  "ties": 0.20267864369924884,
+  "repair_crosstalk_k3": 0.2213476779765345,
+  "repair_crosstalk_k10": 0.2211050662237072,
+  "repair_size_k3": 0.22245834886429702,
+  "repair_measured_k3": 0.2223564518263712,
+  "repair_random_k3_0": 0.22150964827717867,
+  "repair_random_k3_1": 0.22097647586538233,
+  "repair_random_k3_2": 0.22108064179109285,
+  "repair_random_k3_3": 0.22101751781738743,
+  "repair_random_k3_4": 0.22167035142836242,
+  "repair_random_k3": 0.22125092703588073
+ },
+ "worst_cost": {
+  "sum": 0.4206379399497128,
+  "regmean": 0.002949325290657362,
+  "ties": 0.39408477128610103,
+  "repair_crosstalk_k3": 0.4216492951974361,
+  "repair_crosstalk_k10": 0.4236146498008593,
+  "repair_size_k3": 0.4218562639676608,
+  "repair_measured_k3": 0.42413327256603356,
+  "repair_random_k3_0": 0.4200325362075715,
+  "repair_random_k3_1": 0.41877227760630953,
+  "repair_random_k3_2": 0.4189584980349569,
+  "repair_random_k3_3": 0.41895382559511085,
+  "repair_random_k3_4": 0.420227103825857,
+  "repair_random_k3": 0.4193888482539611
+ },
+ "seconds": 786.4
+}

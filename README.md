@@ -90,7 +90,7 @@ What the numbers say:
 - The tiny model is a controlled testbed. Results on large models must be measured, not assumed from it.
 - The plan's 95% retention target for leased merges and the oracle's acceptance numbers are **not met** on it; both are reported above as measured, and the oracle stays off by default.
 - Results reproduce bit-for-bit only on the same platform and torch version. Elsewhere, expect them to move as much as they do between seeds: the reverse adapter alone ranges over 4% to 97% across seeds, because whether it learns the task at all depends on small numeric differences. Compare runs by their seed spread, never by one seed's numbers.
-- The crosstalk predictor is validated on one tiny model and one pair of tasks, over 7 seeds, against single-layer damage; it ranks layers, and its absolute values are not calibrated loss changes. The study on pretrained models is in [`experiments/real/`](experiments/real/).
+- The crosstalk predictor is validated on one tiny model and one pair of tasks, over 7 seeds, against single-layer damage; it ranks layers, and its absolute values are not calibrated loss changes. On a pretrained model (Qwen2.5-1.5B, 10 task adapters) it does not hold up: its ranking of single-layer damage is weak, the preregistered go/stop check on 5 pairs says STOP, and repairing the top-ranked layers removes little of the merge's cost while RegMean everywhere removes most of it. Numbers in [`experiments/real/RESULTS.md`](experiments/real/RESULTS.md).
 - Profiles hold second moments of activations and gradients, not examples, but any statistic of data can reveal something about it: share them like the probe data they came from.
 - Every deviation from the build plan is listed in [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md).
 

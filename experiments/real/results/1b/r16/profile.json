@@ -1,0 +1,16 @@
+[
+ {
+  "task": "summary",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 841.3,
+  "crosstalk_only": false
+ },
+ {
+  "task": "translation",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 814.2,
+  "crosstalk_only": false
+ }
+]

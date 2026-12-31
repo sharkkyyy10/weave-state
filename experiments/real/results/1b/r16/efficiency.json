@@ -1,0 +1,46 @@
+{
+ "by_probe_size": {
+  "full": {
+   "ordered_pairs": 10,
+   "mean_spearman": 0.1281,
+   "min_spearman": -0.118,
+   "score_seconds_per_pair": 0.0021
+  },
+  "16": {
+   "ordered_pairs": 10,
+   "mean_spearman": 0.1358,
+   "min_spearman": -0.1279,
+   "score_seconds_per_pair": 0.0021
+  },
+  "256": {
+   "ordered_pairs": 10,
+   "mean_spearman": 0.1281,
+   "min_spearman": -0.1191,
+   "score_seconds_per_pair": 0.0021
+  },
+  "64": {
+   "ordered_pairs": 10,
+   "mean_spearman": 0.1303,
+   "min_spearman": -0.0921,
+   "score_seconds_per_pair": 0.0021
+  }
+ },
+ "profiling_time": {
+  "profile": {
+   "examples": 256,
+   "mean_seconds_per_task": 827.8
+  },
+  "profile_n16": {
+   "examples": 16,
+   "mean_seconds_per_task": 5.5
+  },
+  "profile_n256": {
+   "examples": 256,
+   "mean_seconds_per_task": 31.6
+  },
+  "profile_n64": {
+   "examples": 64,
+   "mean_seconds_per_task": 10.9
+  }
+ }
+}

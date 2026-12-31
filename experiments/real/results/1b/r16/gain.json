@@ -1,0 +1,52 @@
+{
+ "code": {
+  "base": 0.5285,
+  "adapter": 0.4471,
+  "gain": 0.154
+ },
+ "finance": {
+  "base": 1.8319,
+  "adapter": 1.742,
+  "gain": 0.0491
+ },
+ "maths": {
+  "base": 0.3063,
+  "adapter": 0.2303,
+  "gain": 0.2482
+ },
+ "medicine": {
+  "base": 0.9084,
+  "adapter": 0.7752,
+  "gain": 0.1467
+ },
+ "reading": {
+  "base": 1.3684,
+  "adapter": 0.4607,
+  "gain": 0.6634
+ },
+ "safety": {
+  "base": 1.9997,
+  "adapter": 1.8097,
+  "gain": 0.095
+ },
+ "science": {
+  "base": 1.8406,
+  "adapter": 0.4482,
+  "gain": 0.7565
+ },
+ "sql": {
+  "base": 0.2974,
+  "adapter": 0.0572,
+  "gain": 0.8077
+ },
+ "summary": {
+  "base": 1.6373,
+  "adapter": 1.1765,
+  "gain": 0.2815
+ },
+ "translation": {
+  "base": 1.3543,
+  "adapter": 1.1597,
+  "gain": 0.1436
+ }
+}

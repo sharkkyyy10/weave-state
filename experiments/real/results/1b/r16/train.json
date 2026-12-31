@@ -1,0 +1,72 @@
+[
+ {
+  "task": "code",
+  "rank": 16,
+  "seconds": 512.2,
+  "first_loss": 0.6024,
+  "last_loss": 0.44
+ },
+ {
+  "task": "finance",
+  "rank": 16,
+  "seconds": 642.4,
+  "first_loss": 1.8261,
+  "last_loss": 1.923
+ },
+ {
+  "task": "maths",
+  "rank": 16,
+  "seconds": 620.6,
+  "first_loss": 0.2639,
+  "last_loss": 0.2411
+ },
+ {
+  "task": "medicine",
+  "rank": 16,
+  "seconds": 383.6,
+  "first_loss": 0.9136,
+  "last_loss": 0.7663
+ },
+ {
+  "task": "reading",
+  "rank": 16,
+  "seconds": 398.9,
+  "first_loss": 0.6433,
+  "last_loss": 0.4132
+ },
+ {
+  "task": "safety",
+  "rank": 16,
+  "seconds": 335.2,
+  "first_loss": 2.0213,
+  "last_loss": 1.8648
+ },
+ {
+  "task": "science",
+  "rank": 16,
+  "seconds": 317.9,
+  "first_loss": 0.9082,
+  "last_loss": 0.3663
+ },
+ {
+  "task": "sql",
+  "rank": 16,
+  "seconds": 186.6,
+  "first_loss": 0.1375,
+  "last_loss": 0.0483
+ },
+ {
+  "task": "summary",
+  "rank": 16,
+  "seconds": 341.1,
+  "first_loss": 1.4271,
+  "last_loss": 1.249
+ },
+ {
+  "task": "translation",
+  "rank": 16,
+  "seconds": 219.3,
+  "first_loss": 1.3173,
+  "last_loss": 1.1401
+ }
+]

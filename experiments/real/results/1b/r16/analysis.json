@@ -1,0 +1,276 @@
+{
+ "size": "1b",
+ "rank": 16,
+ "pairs": [
+  "code__maths",
+  "finance__safety",
+  "medicine__science",
+  "reading__sql",
+  "summary__translation"
+ ],
+ "ordered_pairs": 10,
+ "modules_per_pair": 196,
+ "scores": {
+  "crosstalk": {
+   "mean": 0.1281,
+   "ci95": [
+    0.0605,
+    0.2099
+   ],
+   "pairs": {
+    "code__maths": 0.2712,
+    "finance__safety": 0.1022,
+    "medicine__science": 0.1448,
+    "reading__sql": 0.0043,
+    "summary__translation": 0.118
+   }
+  },
+  "first_order": {
+   "mean": 0.0027,
+   "ci95": [
+    -0.0675,
+    0.0782
+   ],
+   "pairs": {
+    "code__maths": 0.1388,
+    "finance__safety": -0.0127,
+    "medicine__science": -0.1126,
+    "reading__sql": 0.0248,
+    "summary__translation": -0.0245
+   }
+  },
+  "taylor2": {
+   "mean": 0.0037,
+   "ci95": [
+    -0.0648,
+    0.0794
+   ],
+   "pairs": {
+    "code__maths": 0.1386,
+    "finance__safety": -0.0096,
+    "medicine__science": -0.1138,
+    "reading__sql": 0.0271,
+    "summary__translation": -0.024
+   }
+  },
+  "act_energy": {
+   "mean": 0.0288,
+   "ci95": [
+    -0.0231,
+    0.0832
+   ],
+   "pairs": {
+    "code__maths": 0.0466,
+    "finance__safety": 0.011,
+    "medicine__science": 0.1274,
+    "reading__sql": -0.0578,
+    "summary__translation": 0.0169
+   }
+  },
+  "fisher_damage": {
+   "mean": 0.0809,
+   "ci95": [
+    0.0311,
+    0.1231
+   ],
+   "pairs": {
+    "code__maths": 0.1151,
+    "finance__safety": 0.0488,
+    "medicine__science": 0.1421,
+    "reading__sql": -0.0027,
+    "summary__translation": 0.1013
+   }
+  },
+  "size": {
+   "mean": 0.0391,
+   "ci95": [
+    -0.0149,
+    0.1137
+   ],
+   "pairs": {
+    "code__maths": 0.0368,
+    "finance__safety": -0.0163,
+    "medicine__science": 0.1872,
+    "reading__sql": -0.03,
+    "summary__translation": 0.0178
+   }
+  },
+  "omega": {
+   "mean": -0.0092,
+   "ci95": [
+    -0.0509,
+    0.0217
+   ],
+   "pairs": {
+    "code__maths": 0.0123,
+    "finance__safety": 0.036,
+    "medicine__science": -0.0921,
+    "reading__sql": 0.0094,
+    "summary__translation": -0.0117
+   }
+  },
+  "abs_update_cos": {
+   "mean": 0.0314,
+   "ci95": [
+    -0.0152,
+    0.0764
+   ],
+   "pairs": {
+    "code__maths": 0.0847,
+    "finance__safety": 0.0204,
+    "medicine__science": 0.0961,
+    "reading__sql": 0.0125,
+    "summary__translation": -0.0567
+   }
+  },
+  "omega_h": {
+   "mean": 0.0446,
+   "ci95": [
+    0.0252,
+    0.0633
+   ],
+   "pairs": {
+    "code__maths": 0.015,
+    "finance__safety": 0.0576,
+    "medicine__science": 0.0692,
+    "reading__sql": 0.0603,
+    "summary__translation": 0.0208
+   }
+  },
+  "fisher_cos_abs": {
+   "mean": 0.0559,
+   "ci95": [
+    0.0385,
+    0.0714
+   ],
+   "pairs": {
+    "code__maths": 0.0566,
+    "finance__safety": 0.0265,
+    "medicine__science": 0.0565,
+    "reading__sql": 0.0812,
+    "summary__translation": 0.0585
+   }
+  },
+  "grad_conflict": {
+   "mean": -0.0369,
+   "ci95": [
+    -0.1539,
+    0.0442
+   ],
+   "pairs": {
+    "code__maths": 0.0123,
+    "finance__safety": -0.2623,
+    "medicine__science": 0.0563,
+    "reading__sql": -0.039,
+    "summary__translation": 0.0481
+   }
+  },
+  "act_shift": {
+   "mean": -0.0488,
+   "ci95": [
+    -0.1189,
+    0.0209
+   ],
+   "pairs": {
+    "code__maths": 0.0766,
+    "finance__safety": -0.1124,
+    "medicine__science": -0.1563,
+    "reading__sql": -0.0131,
+    "summary__translation": -0.0388
+   }
+  },
+  "mergeprobe_learned": {
+   "mean": 0.033,
+   "ci95": [
+    -0.0093,
+    0.077
+   ],
+   "pairs": {
+    "code__maths": 0.0835,
+    "finance__safety": 0.0533,
+    "medicine__science": -0.0229,
+    "reading__sql": -0.0311,
+    "summary__translation": 0.0824
+   }
+  },
+  "mergeprobe_plus_crosstalk": {
+   "mean": -0.0062,
+   "ci95": [
+    -0.0377,
+    0.0187
+   ],
+   "pairs": {
+    "code__maths": 0.0127,
+    "finance__safety": 0.0287,
+    "medicine__science": -0.0055,
+    "reading__sql": -0.0671,
+    "summary__translation": 0.0004
+   }
+  }
+ },
+ "crosstalk_minus_size": {
+  "mean": 0.089,
+  "ci95": [
+   0.0168,
+   0.1712
+  ]
+ },
+ "rule": "GO if mean within-pair Spearman of crosstalk >= 0.5 and the 95% interval of crosstalk minus size is above 0",
+ "verdict": "STOP",
+ "additivity": {
+  "median_ratio_all_over_sum": 5.492,
+  "spearman_all_vs_sum": 0.2364,
+  "rows": [
+   {
+    "pair": "code__maths",
+    "all": 0.02137345685491454,
+    "sum_of_modules": 0.0037326348070473303
+   },
+   {
+    "pair": "finance__safety",
+    "all": 0.08172173358591017,
+    "sum_of_modules": 0.013869640090710789
+   },
+   {
+    "pair": "maths__code",
+    "all": 0.012524851788770802,
+    "sum_of_modules": 0.0012936885692047262
+   },
+   {
+    "pair": "medicine__science",
+    "all": 0.2664443918001853,
+    "sum_of_modules": 0.011940217961026733
+   },
+   {
+    "pair": "reading__sql",
+    "all": 0.023452164470285586,
+    "sum_of_modules": 0.016505783191626322
+   },
+   {
+    "pair": "safety__finance",
+    "all": 0.019489545076016412,
+    "sum_of_modules": -0.00036831703615969325
+   },
+   {
+    "pair": "science__medicine",
+    "all": 0.025268562838562547,
+    "sum_of_modules": 0.01752347212571065
+   },
+   {
+    "pair": "sql__reading",
+    "all": 0.4206379444641475,
+    "sum_of_modules": -0.002986069402751229
+   },
+   {
+    "pair": "summary__translation",
+    "all": 0.06247058215442003,
+    "sum_of_modules": 0.011881189661328895
+   },
+   {
+    "pair": "translation__summary",
+    "all": 0.02056865031029731,
+    "sum_of_modules": 0.004380061844753369
+   }
+  ]
+ }
+}

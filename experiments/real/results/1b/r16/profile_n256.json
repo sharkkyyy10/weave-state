@@ -1,0 +1,72 @@
+[
+ {
+  "task": "code",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 26.7,
+  "crosstalk_only": true
+ },
+ {
+  "task": "finance",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 32.4,
+  "crosstalk_only": true
+ },
+ {
+  "task": "maths",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 44.6,
+  "crosstalk_only": true
+ },
+ {
+  "task": "medicine",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 30.3,
+  "crosstalk_only": true
+ },
+ {
+  "task": "reading",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 37.3,
+  "crosstalk_only": true
+ },
+ {
+  "task": "safety",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 32.9,
+  "crosstalk_only": true
+ },
+ {
+  "task": "science",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 29.1,
+  "crosstalk_only": true
+ },
+ {
+  "task": "sql",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 23.6,
+  "crosstalk_only": true
+ },
+ {
+  "task": "summary",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 35.5,
+  "crosstalk_only": true
+ },
+ {
+  "task": "translation",
+  "examples": 256,
+  "batches": 128,
+  "seconds": 23.2,
+  "crosstalk_only": true
+ }
+]

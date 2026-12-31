@@ -1,0 +1,147 @@
+{
+ "pair": [
+  "finance",
+  "safety"
+ ],
+ "chosen": {
+  "repair_crosstalk_k3": [
+   "L27.down_proj",
+   "L1.down_proj",
+   "L2.down_proj"
+  ],
+  "repair_crosstalk_k10": [
+   "L27.down_proj",
+   "L1.down_proj",
+   "L2.down_proj",
+   "L27.up_proj",
+   "L27.gate_proj",
+   "L26.down_proj",
+   "L17.v_proj",
+   "L26.up_proj",
+   "L26.q_proj",
+   "L5.v_proj"
+  ],
+  "repair_size_k3": [
+   "L25.gate_proj",
+   "L26.gate_proj",
+   "L24.gate_proj"
+  ],
+  "repair_measured_k3": [
+   "L27.down_proj",
+   "L16.up_proj",
+   "L17.v_proj"
+  ]
+ },
+ "random": [
+  [
+   "L11.up_proj",
+   "L5.o_proj",
+   "L14.o_proj"
+  ],
+  [
+   "L23.up_proj",
+   "L1.up_proj",
+   "L2.gate_proj"
+  ],
+  [
+   "L19.gate_proj",
+   "L3.o_proj",
+   "L13.v_proj"
+  ],
+  [
+   "L21.v_proj",
+   "L2.q_proj",
+   "L18.o_proj"
+  ],
+  [
+   "L7.up_proj",
+   "L1.v_proj",
+   "L3.k_proj"
+  ]
+ ],
+ "cost": {
+  "sum": {
+   "finance": 0.0817217202710856,
+   "safety": 0.019489524223554433
+  },
+  "regmean": {
+   "finance": 0.020615129986774727,
+   "safety": 0.010263957136680046
+  },
+  "ties": {
+   "finance": 0.050608783076154795,
+   "safety": 0.014180779334909799
+  },
+  "repair_crosstalk_k3": {
+   "finance": 0.0731189854274037,
+   "safety": 0.018458599355141825
+  },
+  "repair_crosstalk_k10": {
+   "finance": 0.061949458629881216,
+   "safety": 0.01531698828391903
+  },
+  "repair_size_k3": {
+   "finance": 0.08058639180181748,
+   "safety": 0.019134052303980242
+  },
+  "repair_measured_k3": {
+   "finance": 0.07080912964506303,
+   "safety": 0.01672607255055314
+  },
+  "repair_random_k3_0": {
+   "finance": 0.07991645639895562,
+   "safety": 0.01919873664107885
+  },
+  "repair_random_k3_1": {
+   "finance": 0.08140932785486887,
+   "safety": 0.01865932515427482
+  },
+  "repair_random_k3_2": {
+   "finance": 0.08052989700077728,
+   "safety": 0.01910638108691698
+  },
+  "repair_random_k3_3": {
+   "finance": 0.08078375744778032,
+   "safety": 0.0192649849128268
+  },
+  "repair_random_k3_4": {
+   "finance": 0.08093947432220094,
+   "safety": 0.019406176932973196
+  },
+  "repair_random_k3": {
+   "finance": 0.0807157826049166,
+   "safety": 0.01912712094561413
+  }
+ },
+ "mean_cost": {
+  "sum": 0.050605622247320015,
+  "regmean": 0.015439543561727387,
+  "ties": 0.0323947812055323,
+  "repair_crosstalk_k3": 0.04578879239127276,
+  "repair_crosstalk_k10": 0.03863322345690012,
+  "repair_size_k3": 0.04986022205289886,
+  "repair_measured_k3": 0.043767601097808084,
+  "repair_random_k3_0": 0.04955759652001723,
+  "repair_random_k3_1": 0.05003432650457185,
+  "repair_random_k3_2": 0.04981813904384713,
+  "repair_random_k3_3": 0.05002437118030356,
+  "repair_random_k3_4": 0.05017282562758707,
+  "repair_random_k3": 0.049921451775265364
+ },
+ "worst_cost": {
+  "sum": 0.0817217202710856,
+  "regmean": 0.020615129986774727,
+  "ties": 0.050608783076154795,
+  "repair_crosstalk_k3": 0.0731189854274037,
+  "repair_crosstalk_k10": 0.061949458629881216,
+  "repair_size_k3": 0.08058639180181748,
+  "repair_measured_k3": 0.07080912964506303,
+  "repair_random_k3_0": 0.07991645639895562,
+  "repair_random_k3_1": 0.08140932785486887,
+  "repair_random_k3_2": 0.08052989700077728,
+  "repair_random_k3_3": 0.08078375744778032,
+  "repair_random_k3_4": 0.08093947432220094,
+  "repair_random_k3": 0.0807157826049166
+ },
+ "seconds": 830.7
+}
