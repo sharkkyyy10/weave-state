@@ -177,8 +177,8 @@ def exact_mode(model: Any) -> None:
     model.model.embed_tokens.register_forward_hook(lambda _m, _i, out: out.float())
 
 
-def exact_nll(h: torch.Tensor, y: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
-    """Summed cross-entropy of ``h @ weightᵀ`` against ``y`` in float32, a vocabulary chunk at a time."""
+def exact_token_nll(h: torch.Tensor, y: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+    """Cross-entropy per row of ``h @ weightᵀ`` against ``y`` in float32, a vocabulary chunk at a time."""
     hf = h.float()
     lse: torch.Tensor | None = None
     for i in range(0, weight.shape[0], VOCAB_CHUNK):
@@ -186,8 +186,12 @@ def exact_nll(h: torch.Tensor, y: torch.Tensor, weight: torch.Tensor) -> torch.T
         c = torch.logsumexp(z, dim=-1)
         lse = c if lse is None else torch.logaddexp(lse, c)
     assert lse is not None
-    target = (hf * weight[y].float()).sum(-1)
-    return (lse - target).sum()
+    return lse - (hf * weight[y].float()).sum(-1)
+
+
+def exact_nll(h: torch.Tensor, y: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+    """Summed cross-entropy, see ``exact_token_nll``."""
+    return exact_token_nll(h, y, weight).sum()
 
 
 class MultiLora(nn.Module):

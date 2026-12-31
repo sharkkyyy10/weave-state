@@ -62,6 +62,22 @@ modules with the highest predicted crosstalk. Compare against:
 `efficiency.py` measures how crosstalk's ranking changes with fewer probe examples, and how long
 the score takes to compute.
 
+## Is the ground truth reliable? (`retest.py`, `reliability.py`)
+
+The first run measured damage on 64 test examples and kept only totals, so it cannot say how much
+of the weak ranking is sampling noise. The retest uses 256 examples (those 64 and 192 new ones)
+and keeps every example's loss, for the same 5 pairs.
+
+The reading was fixed, and pushed, before any retest data existed. Reliability is the Spearman
+correlation between damages from disjoint halves (128 examples each, 200 splits), stepped up to
+256 examples with Spearman-Brown. The corrected correlation is crosstalk's correlation divided by
+the square root of that reliability.
+
+- **INCONCLUSIVE** if mean reliability is below 0.2: the damage is mostly noise.
+- **NOISE HID IT** if the mean corrected correlation is at least 0.5: the claim that the score
+  fails is withdrawn.
+- **SCORE FAILS** otherwise: noise does not explain the weak ranking.
+
 ## Reproduce
 
 ```bash
@@ -73,6 +89,8 @@ python train.py --size 1b
 python probe.py --size 1b
 python damage.py --size 1b --pairs code:maths medicine:science translation:summary safety:finance sql:reading
 python features.py --size 1b && python analyze.py --size 1b
+python retest.py --size 1b --pairs code:maths medicine:science translation:summary safety:finance sql:reading
+python reliability.py --size 1b
 ```
 
 Large files (adapters, profiles, gradients) go to `~/.cache/weave-real/`; the small JSON results

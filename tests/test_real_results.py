@@ -44,3 +44,14 @@ def test_verdict_follows_the_fixed_rule(path: Path) -> None:
     assert ct["ci95"][0] <= ct["mean"] <= ct["ci95"][1]
     if path.parent.parent.name == "1b" and path.parent.name == "r16":
         assert set(an["pairs"]) >= GATE_PAIRS, "the go/stop pairs were fixed in the README before results"
+
+
+@pytest.mark.parametrize("path", sorted((REAL / "results").glob("*/r*/reliability.json")), ids=str)
+def test_reliability_verdict_follows_the_fixed_rule(path: Path) -> None:
+    r = json.loads(path.read_text())
+    if r["mean"]["reliability_256"] < 0.2:
+        expected = "INCONCLUSIVE"
+    else:
+        expected = "NOISE HID IT" if r["mean"]["corrected"] >= 0.5 else "SCORE FAILS"
+    assert r["verdict"] == expected
+    assert set(r["pairs"]) == GATE_PAIRS
