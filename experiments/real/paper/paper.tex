@@ -1,0 +1,199 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,pgfplots,caption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\pgfplotsset{compat=1.17}
+\captionsetup{font=small,labelfont=bf}
+\input{generated.tex}
+\newcommand{\tr}{\operatorname{tr}}
+
+\title{Which Layer Breaks? Scores for Per-Layer LoRA Merge Damage\\Rank Poorly on a Pretrained Model}
+\author{sharkkyyy10\\\small Draft, 31 December 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+When two LoRA adapters are merged, one or both tasks usually get worse. If we could predict which layers cause the loss, we could repair only those. We test this on Qwen2.5-1.5B with rank-16 adapters, five task pairs and all 196 adapted modules, measuring the damage of each module separately. A curvature score that ranked layers well on a tiny transformer (mean Spearman \toyMean{} over seven seeds) reaches only \ctMean{} here, 95\% interval \ctCI, far below the 0.5 we had set as the bar for continuing. None of the \nScores{} scores we tried does better. Two measurements suggest why a per-layer map is of limited use even if it were accurate. Merging all modules at once costs more than the single-module damages add up to, by a median factor of \addRatio{} where that factor is defined. And repairing the three modules with the largest \emph{measured} damage removes only \shareRepairMeasuredThree{} of the cost of a plain sum, while applying RegMean to every module removes \shareRegmean. We also show that bf16 evaluation cannot resolve single-module damage. The study covers one model and one rank, and we have not measured how much of the weak ranking comes from sampling noise in the damage itself.
+\end{abstract}
+
+\section{Introduction}
+
+LoRA \citep{lora} makes it cheap to train one adapter per task, and merging adapters \citep{taskarith,ties,regmean} makes it cheap to serve several tasks with one model. The merge often hurts, and usually we find out by building it and evaluating it. A map of the damage by layer would be more useful than a single warning: a tool could merge most layers with a cheap rule and spend effort only where the merge breaks.
+
+We had reason to think such a map was possible. In a version-control tool for adapters, we score each layer with a Kronecker-factored curvature estimate \citep{kfac} of how much one adapter's update should raise the other task's loss. On a tiny transformer trained on two synthetic tasks, this score ranked the measured damage of layers with a Spearman correlation between \toyMin{} and \toyMax{} across seven seeds. This paper reports what happened when we repeated the test on a pretrained language model. We wrote down a rule for continuing before measuring any damage on that model, and the result failed it.
+
+Our findings, all on one 1.5B model:
+\begin{itemize}\setlength\itemsep{1pt}
+\item No score ranks single-module damage well. The best, our curvature score, averages \ctMean{} (Section~\ref{sec:rank}).
+\item Single-module damage does not add up to the damage of the full merge (Section~\ref{sec:add}).
+\item Repairing a few selected modules recovers little, even when they are selected with test data. Repairing all of them recovers most of the loss (Section~\ref{sec:repair}).
+\item In bf16 arithmetic, rounding error is larger than the damage of a single module, so such measurements need float32 (Section~\ref{sec:noise}).
+\end{itemize}
+
+\section{Related work}
+
+\textbf{Predicting whether a merge will work.} MergeProbe \citep{mergeprobe} predicts how much of its performance an adapter keeps after merging, from update, gradient, Fisher and activation signals early in training. Its reported results come from a simulator and small pilot runs. It predicts retention for pairs and sets of adapters; we borrow its features for a different target, the damage of each module, so our results do not test its own claim. \citet{demystify} fit linear combinations of pairwise metrics to merge success and find that the useful metrics depend on the merging method, with gradient alignment the most consistent. \citet{willitmerge} trace mergeability largely to what the base model already knows. \citet{linearize} show that a first-order derivative taken at the receiving model forecasts interference for small steps, and that a single evaluation is not enough for a complete merge. All of these predict outcomes for whole models; we ask about individual modules.
+
+\textbf{Interaction between layers.} That merge errors interact across depth is known. SurgeryV2 \citep{surgery} finds representation bias at every layer and argues that these biases accumulate, and Chain of Merges \citep{chain} treats the mismatch between separately merged layers as a covariate shift that compounds through the network. We add a direct measurement of the gap between single-module and full-merge damage for LoRA adapters, and its consequence for selective repair.
+
+\section{Setup}
+
+\textbf{Model and adapters.} We use Qwen2.5-1.5B \citep{qwen}, with LoRA on all seven linear maps of its 28 blocks, giving 196 modules. Ten adapters share one recipe: rank 16, $\alpha=32$, AdamW at $2\times10^{-4}$ with cosine decay, 400 steps of 8 examples, at most 256 tokens, and loss on response tokens only. Each task has 3{,}200 training, 256 probe and 64 test examples, all disjoint. Every adapter improves its own task, lowering test loss by \gainMin{} to \gainMax{} (Appendix~\ref{app:adapters}).
+
+\textbf{Pairs.} The five pairs, fixed in advance, use each adapter once: code/maths, medicine/science, translation/summary, safety/finance and SQL/reading.
+
+\textbf{Damage.} For a target task $t$ and another adapter $o$, we keep $t$'s adapter on everywhere, add $o$'s update $\delta W_o$ to a single module, and record the rise in $t$'s test loss. We do this for every module and in both directions, giving ten ordered pairs of 196 values. We then add $o$ to all modules at once, which gives the damage of the full sum merge.
+
+\textbf{Scores.} All scores use only the weights and the probe split, except activation shift, which needs the merged model. The main score is \emph{crosstalk},
+\begin{equation}
+\tfrac12 \tr\!\left(G_t\, \delta W_o\, A_t\, \delta W_o^\top\right),
+\end{equation}
+where $A_t$ and $G_t$ are the K-FAC second moments of the module's inputs and output gradients on task $t$. It estimates the second-order rise in $t$'s loss. We compare it with
+the size $\lVert\delta W_o\rVert_F$;
+the overlap of the two updates' subspaces;
+a diagonal-Fisher version of the same quadratic;
+the activation energy $\mathbb{E}\lVert\delta W_o x\rVert^2$;
+the first-order term $\langle \bar g_t,\delta W_o\rangle$ with the mean probe gradient $\bar g_t$, alone and added to crosstalk;
+and per-module versions of MergeProbe's features. We use those features one at a time and through gradient-boosted trees, which also see depth and module type and are trained on the other four pairs. Our features come from finished adapters, not from early checkpoints.
+
+\textbf{Statistics.} We compute Spearman correlations across the 196 modules of one ordered pair, never pooling pairs, and average the two directions. Intervals are 95\% bootstrap intervals over the five pairs. With only five units these are rough and probably too narrow.
+
+\textbf{Decision rule.} We would continue to all 45 pairs, more ranks and a 7B model only if crosstalk averaged at least 0.5 \emph{and} beat update size, with the interval of the paired difference above zero. The rule was written before any damage was measured on this model. It was not registered with a third party, and the public repository received the rule and the results together, so readers have to take the order on trust.
+
+\section{Results}
+
+\subsection{Measuring the damage of one module needs float32}\label{sec:noise}
+
+The damage of one module is small: the median absolute change is between \medMin{} and \medMax{} nats per token, depending on the ordered pair. To find the noise floor we took \noiseModules{} random modules of one ordered pair and added the update at full size and at one thousandth of it, where the true effect should be negligible. In bf16 the median absolute change was \bfFull{} at full size and \bfTiny{} at a thousandth: the arithmetic hides the effect. Part of this error is an offset common to all modules, which would not matter for ranking. But the spread between modules is also larger in bf16 than in float32 (standard deviation \bfSd{} against \fpSd), and the two rankings of the same modules barely agree (Spearman \bfRho). In float32 the medians were \fpFull{} and \fpTiny, and all \fpAbove{} modules exceeded ten times the floor. We therefore evaluate everything in float32 on the stored bf16 weights. This removes rounding noise, not the noise from testing on a finite set of examples (Section~\ref{sec:limits}).
+
+\subsection{No score ranks the modules well}\label{sec:rank}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[scoreaxis,y dir=reverse,width=0.62\linewidth,height=8.4cm,xmin=-0.2,xmax=0.55,ymin=-0.7,ymax=13.7,
+xlabel={mean within-pair Spearman with measured damage},tick label style={font=\footnotesize},label style={font=\small},
+xtick={-0.2,-0.1,0,0.1,0.2,0.3,0.4,0.5},xticklabel style={/pgf/number format/fixed},axis x line*=bottom,axis y line*=left,ytick style={draw=none}]
+\draw[black!35] (axis cs:0,-0.7) -- (axis cs:0,13.7);
+\draw[dashed] (axis cs:0.5,-0.7) -- (axis cs:0.5,13.7);
+\node[font=\footnotesize,anchor=east] at (axis cs:0.49,12.6) {bar for continuing};
+\scorePlot
+\end{axis}
+\end{tikzpicture}
+\caption{How well each score ranks the 196 modules by measured damage. Points are means over five task pairs, bars are 95\% bootstrap intervals over pairs. $^\dagger$Feature used by MergeProbe, here applied per module.}
+\label{fig:scores}
+\end{figure}
+
+Figure~\ref{fig:scores} shows all \nScores{} scores. Crosstalk is highest at \ctMean{} \ctCI. Its pair averages run from \ctPairMin{} to \ctPairMax{} (Appendix~\ref{app:pairs}), so no pair comes close to 0.5. It does beat update size, which scores \sizeMean, by \diffMean{} \diffCI, and does so in \ctBeatsSize{} of 5 pairs. Overlap between the update subspaces carries no signal (\omegaMean), and the learned head does not help (\headMean). The first part of the rule fails clearly, so we stopped.
+
+\textbf{Magnitude and sign.} We looked for an explanation after seeing the results, so what follows is exploratory. On average \negShare{} of single-module damages are negative (\negMin{} to \negMax{} across ordered pairs): adding the other adapter to that module slightly \emph{helps}. Crosstalk is a quadratic form and can never be negative. Against the absolute value of the damage its mean correlation rises to \absRho{} (\absMin{} to \absMax), compared with \absSizeRho{} for update size. Crosstalk thus says something about how much a module matters, but not in which direction. The first-order term is the natural candidate for the sign, but the version we computed from probe gradients does not rank damage either (\firstMean). We cannot tell whether that is because the probe gradient estimates the test gradient poorly or because the sign itself is mostly sampling noise.
+
+\subsection{Single-module damages do not add up}\label{sec:add}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[addaxis,xbar,bar width=3.6pt,width=0.66\linewidth,height=7.6cm,xmin=-0.02,xmax=0.45,ymin=-0.6,ymax=9.6,
+xlabel={rise in the target task's test loss (nats per token)},tick label style={font=\footnotesize},label style={font=\small},
+xticklabel style={/pgf/number format/fixed},scaled x ticks=false,axis x line*=bottom,axis y line*=left,ytick style={draw=none},
+legend style={at={(0.97,0.08)},anchor=south east,draw=none,font=\footnotesize},legend cell align=left,legend image code/.code={\draw[#1] (0cm,-0.08cm) rectangle (0.25cm,0.08cm);}]
+\addSumPlot
+\addAllPlot
+\legend{sum of 196 single-module damages,all modules merged at once}
+\end{axis}
+\end{tikzpicture}
+\caption{Damage of the full merge against the sum of single-module damages, for each ordered pair (target $\leftarrow$ added adapter).}
+\label{fig:add}
+\end{figure}
+
+Merging everything costs more than its parts suggest (Figure~\ref{fig:add}). In \addNegative{} of \addOrdered{} ordered pairs the single-module damages sum to a slightly negative number although the full merge does harm. In the other \addPositive{}, the full merge costs a median of \addRatio{} times the sum. Cancellation between helpful and harmful modules does not explain this: counting only the harmful ones, the median ratio is still \addPosRatio, and it exceeds one in \addPosAbove{} of \addOrdered. Nor does the sum tell us much about which merges are worst (Spearman \addRho{} over ten points). Much of the harm therefore appears only when several modules change together, and a one-module-at-a-time map cannot show it.
+
+\subsection{Selective repair recovers little}\label{sec:repair}
+
+\begin{table}[t]
+\centering\small
+\caption{Merges averaged over five pairs. Cost is the rise in test loss over each adapter alone: the mean of the two tasks, and the worse of the two. The last column is the share of the sum merge's mean cost that is removed, averaged over pairs. In the selective rows, all other modules use the plain sum. $^\ddagger$Selected with test data, for reference only.}
+\label{tab:repair}
+\begin{tabular}{lrrr}
+\toprule
+Merge & Mean cost & Worst-task cost & Cost removed \\
+\midrule
+\repairRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the practical test we merged with a plain sum and replaced it by RegMean \citep{regmean}, a closed-form regression on each task's input statistics, at selected modules only (Table~\ref{tab:repair}). RegMean weighs both tasks equally, and nothing was tuned. Repairing the top three modules by crosstalk removes \shareRepairCrosstalkThree{} of the cost, against \shareRepairRandomThree{} for three random modules, but it beats the random choice in only \ctBeatsRandom{} of 5 pairs. Ten modules remove \shareRepairCrosstalkTen. Choosing the three modules with the largest measured damage, which a real tool could not do, removes \shareRepairMeasuredThree.
+
+This is not only a failure of ranking. Measured damage is spread thinly: the three largest single-module effects make up just \topShareMin{} to \topShareMax{} of the total absolute effect. RegMean at every module removes \shareRegmean, and beats TIES \citep{ties} in \regWins{} of 5 pairs. It needs input statistics from both tasks, but so do the better scores. If those statistics are available, we see no reason in our data to select modules at all.
+
+\subsection{Cost of the score}
+
+Crosstalk is cheap. With 16 probe examples per task it does as well as with 256 (\probeSmall{} against \probeLarge), and profiling takes \probeSmallSec{} instead of \probeLargeSec{} seconds per task on a laptop RTX A4000. More probe data is not what it lacks.
+
+\section{Limitations}\label{sec:limits}
+
+\textbf{Sampling noise in the damage.} This is the most important gap. We measure damage on 64 test examples, which for some tasks means very few response tokens (\tokMin{} at the least, \tokMax{} at the most). Our float32 check shows that the measurement is exact \emph{for those examples}; it does not show that another 64 examples would rank the modules in the same way. If they would not, no score could correlate strongly with our measurements, and the low values in Figure~\ref{fig:scores} would partly reflect the target and not the scores. A split-half reliability estimate would settle this, but we did not store per-example losses. Until it is done, our result says that these scores do not predict damage \emph{as measured here}. The full-merge damages, and the gap between RegMean and the plain sum, are much larger effects and depend less on this. The small differences between the selective repairs are exposed to it.
+
+\textbf{Scope.} We tested one model, one rank, one seed per adapter, one training recipe and five pairs. The other 40 pairs, other ranks and the 7B model were conditional on passing the rule and were not run.
+
+\textbf{Outcome measure.} Damage is a change in loss on reference answers, not in task accuracy.
+
+\textbf{Baselines.} The plain sum uses coefficient 1 for both adapters, and TIES keeps 20\% of the entries. We tuned neither, and did not test a scaled average, which may be a stronger simple baseline. Selective repair used RegMean only.
+
+\section{Conclusion}
+
+A score that worked on a tiny model did not carry over to a pretrained one, and neither did any alternative we tried. The better argument against per-layer repair may be the other two measurements: damage appears when modules change together, and it is spread over many of them. For the adapters we studied, a merge that treats every module with some knowledge of both tasks' inputs was far more effective than finding the layer that breaks. The next step is to measure how reliable single-module damage is. After that, scores for groups of modules look more promising than better scores for single ones.
+
+\paragraph{Code and data.} Code, protocol and all per-module results are at \url{https://github.com/sharkkyyy10/weave-state} under \texttt{experiments/real}. Every measured number in this paper is generated from those files.
+
+\begin{thebibliography}{99}\small
+\bibitem[Buzzega et~al.(2025)]{chain} P.~Buzzega, R.~Salami, A.~Porrello, S.~Calderara. Rethinking layer-wise model merging through chain of merges. arXiv:2508.21421, 2025.
+\bibitem[Hidekel and Raviv(2026)]{linearize} I.~N. Hidekel, D.~Raviv. Watch where you linearize: Predicting and correcting model-merging interference. arXiv:2611.25000, 2026.
+\bibitem[Hu et~al.(2021)]{lora} E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, W.~Chen. LoRA: Low-rank adaptation of large language models. arXiv:2106.09685, 2021.
+\bibitem[Ilharco et~al.(2022)]{taskarith} G.~Ilharco, M.~T. Ribeiro, M.~Wortsman, S.~Gururangan, L.~Schmidt, H.~Hajishirzi, A.~Farhadi. Editing models with task arithmetic. arXiv:2212.04089, 2022.
+\bibitem[Jin et~al.(2022)]{regmean} X.~Jin, X.~Ren, D.~Preotiuc-Pietro, P.~Cheng. Dataless knowledge fusion by merging weights of language models. arXiv:2212.09849, 2022.
+\bibitem[Martens and Grosse(2015)]{kfac} J.~Martens, R.~Grosse. Optimizing neural networks with Kronecker-factored approximate curvature. arXiv:1503.05671, 2015.
+\bibitem[Qwen Team(2024)]{qwen} Qwen Team. Qwen2.5 technical report. arXiv:2412.15115, 2024.
+\bibitem[Rahamim et~al.(2026)]{willitmerge} A.~Rahamim, A.~Yehudai, B.~Carmeli, L.~Choshen, Y.~Mass, Y.~Belinkov. Will it merge? On the causes of model mergeability. arXiv:2601.06672, 2026.
+\bibitem[Tang et~al.(2026)]{mergeprobe} L.~Tang, W.~Zhang, J.~Li, H.~Chen, M.~Zhao, Y.~Wang. Predicting mergeability of parameter-efficient fine-tuning updates. arXiv:2606.19549, 2026.
+\bibitem[Yadav et~al.(2023)]{ties} P.~Yadav, D.~Tam, L.~Choshen, C.~Raffel, M.~Bansal. TIES-Merging: Resolving interference when merging models. arXiv:2306.01708, 2023.
+\bibitem[Yang et~al.(2024)]{surgery} E.~Yang, L.~Shen, Z.~Wang, G.~Guo, X.~Wang, X.~Cao, J.~Zhang, D.~Tao. SurgeryV2: Bridging the gap between model merging and multi-task learning with deep representation surgery. arXiv:2410.14389, 2024.
+\bibitem[Zhou et~al.(2026)]{demystify} L.~Zhou, B.~Zhao, R.~Yu, E.~Rodol\`a. Demystifying mergeability: Interpretable properties to predict model merging success. arXiv:2601.22285, 2026.
+\end{thebibliography}
+
+\appendix
+\section{Adapters}\label{app:adapters}
+
+Test loss in nats per response token, without and with the task's own adapter. Data: CodeAlpaca-20k (code), finance-alpaca (finance), orca-math-word-problems-200k (maths), medical meadow flashcards (medicine), SQuAD (reading), PKU-SafeRLHF with safe responses only (safety), SciQ (science), sql-create-context (SQL), SAMSum (summary) and OPUS-100 English to French (translation).
+
+\begin{center}\small
+\begin{tabular}{lrrr}
+\toprule
+Task & Base & With adapter & Reduction \\
+\midrule
+\gainRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Correlation by pair}\label{app:pairs}
+
+Within-pair Spearman correlation with measured damage, averaged over the two directions.
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+Pair & Crosstalk & Diagonal Fisher & Update size & Weight overlap \\
+\midrule
+\pairRows
+\bottomrule
+\end{tabular}
+\end{center}
+\end{document}

@@ -108,10 +108,13 @@ def render_size(size: str, rank: int) -> list[str]:
         lines += [", ".join(f"{p.replace('__', ':')} {ct[p]:+.2f} / {sz[p]:+.2f}" for p in sorted(ct)), ""]
         add = an["additivity"]
         if add["median_ratio_all_over_sum"] is not None:
+            n_pos = sum(r["sum_of_modules"] > 0 for r in add["rows"])
             lines += [
-                f"Additivity: over {len(add['rows'])} ordered pairs, the damage of merging every module at "
-                f"once is {add['median_ratio_all_over_sum']:.2f}x the sum of single-module damages (median), "
-                f"Spearman {add['spearman_all_vs_sum']:+.2f} between the two.",
+                "Additivity: the damage of merging every module at once is "
+                f"{add['median_ratio_all_over_sum']:.2f}x the sum of single-module damages (median over the "
+                f"{n_pos} of {len(add['rows'])} ordered pairs whose sum is positive; the ratio is undefined "
+                f"for the rest). Spearman between the two over all {len(add['rows'])}: "
+                f"{add['spearman_all_vs_sum']:+.2f}.",
                 "",
             ]
     reps = [load(f) for f in sorted((base / "repair").glob("*.json"))]

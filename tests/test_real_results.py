@@ -23,6 +23,16 @@ def test_results_page_is_generated_from_the_json() -> None:
     assert out.returncode == 0, out.stdout + out.stderr
 
 
+def test_paper_numbers_are_generated_from_the_json() -> None:
+    out = subprocess.run(
+        [sys.executable, str(REAL / "paper" / "build.py"), "--check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+
+
 @pytest.mark.skipif(not ANALYSES, reason="no real-model results committed yet")
 @pytest.mark.parametrize("path", ANALYSES, ids=lambda p: f"{p.parent.parent.name}-{p.parent.name}")
 def test_verdict_follows_the_fixed_rule(path: Path) -> None:

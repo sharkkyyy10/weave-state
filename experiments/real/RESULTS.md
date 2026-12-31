@@ -48,7 +48,7 @@ Per pair (crosstalk / size):
 
 code:maths +0.27 / +0.04, finance:safety +0.10 / -0.02, medicine:science +0.14 / +0.19, reading:sql +0.00 / -0.03, summary:translation +0.12 / +0.02
 
-Additivity: over 10 ordered pairs, the damage of merging every module at once is 5.49x the sum of single-module damages (median), Spearman +0.24 between the two.
+Additivity: the damage of merging every module at once is 5.49x the sum of single-module damages (median over the 8 of 10 ordered pairs whose sum is positive; the ratio is undefined for the rest). Spearman between the two over all 10: +0.24.
 
 Repair, 5 pairs. Cost = rise in test loss over each adapter alone, mean of both tasks; share = how much of `sum`'s cost is removed:
 

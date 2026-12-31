@@ -1,0 +1,90 @@
+% Written by build.py from the committed results. Do not edit.
+\newcommand{\nScores}{14}
+\newcommand{\ctMean}{$+0.128$}
+\newcommand{\ctCI}{$[+0.060, +0.210]$}
+\newcommand{\sizeMean}{$+0.039$}
+\newcommand{\sizeCI}{$[-0.015, +0.114]$}
+\newcommand{\omegaMean}{$-0.009$}
+\newcommand{\headMean}{$+0.033$}
+\newcommand{\firstMean}{$+0.003$}
+\newcommand{\diffMean}{$+0.089$}
+\newcommand{\diffCI}{$[+0.017, +0.171]$}
+\newcommand{\ctPairMin}{$+0.00$}
+\newcommand{\ctPairMax}{$+0.27$}
+\newcommand{\ctBeatsSize}{4}
+\newcommand{\scorePlot}{\addplot[only marks,mark=*,mark size=1.6pt,error bars/.cd,x dir=both,x explicit] coordinates {(0.1281,0) += (0.0818,0) -= (0.0676,0) (0.0809,1) += (0.0422,0) -= (0.0498,0) (0.0559,2) += (0.0155,0) -= (0.0174,0) (0.0446,3) += (0.0187,0) -= (0.0194,0) (0.0391,4) += (0.0746,0) -= (0.0540,0) (0.033,5) += (0.0440,0) -= (0.0423,0) (0.0314,6) += (0.0450,0) -= (0.0466,0) (0.0288,7) += (0.0544,0) -= (0.0519,0) (0.0037,8) += (0.0757,0) -= (0.0685,0) (0.0027,9) += (0.0755,0) -= (0.0702,0) (-0.0062,10) += (0.0249,0) -= (0.0315,0) (-0.0092,11) += (0.0309,0) -= (0.0417,0) (-0.0369,12) += (0.0811,0) -= (0.1170,0) (-0.0488,13) += (0.0697,0) -= (0.0701,0) };}
+\newcommand{\toyMean}{0.73}
+\newcommand{\toyMin}{0.37}
+\newcommand{\toyMax}{0.88}
+\newcommand{\addRatio}{5.5}
+\newcommand{\addPositive}{8}
+\newcommand{\addOrdered}{10}
+\newcommand{\addNegative}{2}
+\newcommand{\addRho}{$+0.24$}
+\newcommand{\addPosRatio}{3.2}
+\newcommand{\addPosAbove}{8}
+\newcommand{\addAllPlot}{\addplot[fill=black!75] coordinates {(0.01252,0) (0.01949,1) (0.02057,2) (0.02137,3) (0.02345,4) (0.02527,5) (0.06247,6) (0.08172,7) (0.26644,8) (0.42064,9) };}
+\newcommand{\addSumPlot}{\addplot[fill=black!20] coordinates {(0.00129,0) (-0.00037,1) (0.00438,2) (0.00373,3) (0.01651,4) (0.01752,5) (0.01188,6) (0.01387,7) (0.01194,8) (-0.00299,9) };}
+\newcommand{\negShare}{43\%}
+\newcommand{\negMin}{32\%}
+\newcommand{\negMax}{57\%}
+\newcommand{\absRho}{$+0.39$}
+\newcommand{\absMin}{$+0.27$}
+\newcommand{\absMax}{$+0.50$}
+\newcommand{\absSizeRho}{$+0.17$}
+\newcommand{\topShareMin}{7\%}
+\newcommand{\topShareMax}{18\%}
+\newcommand{\medMin}{$2.1\times10^{-5}$}
+\newcommand{\medMax}{$1.7\times10^{-4}$}
+\newcommand{\tokMin}{234}
+\newcommand{\tokMax}{10{,}151}
+\newcommand{\noiseModules}{24}
+\newcommand{\bfFull}{$7.1\times10^{-4}$}
+\newcommand{\bfTiny}{$8.2\times10^{-4}$}
+\newcommand{\fpFull}{$3.6\times10^{-5}$}
+\newcommand{\fpTiny}{$6.7\times10^{-8}$}
+\newcommand{\fpAbove}{24}
+\newcommand{\bfSd}{$3.3\times10^{-4}$}
+\newcommand{\fpSd}{$7.2\times10^{-5}$}
+\newcommand{\bfRho}{$+0.15$}
+\newcommand{\shareSum}{0.0\%}
+\newcommand{\shareTies}{20.6\%}
+\newcommand{\shareRegmean}{81.7\%}
+\newcommand{\shareRepairRandomThree}{1.6\%}
+\newcommand{\shareRepairSizeThree}{0.8\%}
+\newcommand{\shareRepairCrosstalkThree}{4.8\%}
+\newcommand{\shareRepairCrosstalkTen}{12.8\%}
+\newcommand{\shareRepairMeasuredThree}{6.7\%}
+\newcommand{\repairRows}{Sum, all modules & 0.0954 & 0.1705 & 0.0\% \\
+TIES, all modules & 0.0789 & 0.1414 & 20.6\% \\
+RegMean, all modules & 0.0140 & 0.0222 & 81.7\% \\
+RegMean at 3 random modules & 0.0943 & 0.1687 & 1.6\% \\
+RegMean at 3 largest updates & 0.0949 & 0.1700 & 0.8\% \\
+RegMean at top 3 by crosstalk & 0.0909 & 0.1622 & 4.8\% \\
+RegMean at top 10 by crosstalk & 0.0862 & 0.1544 & 12.8\% \\
+RegMean at top 3 by measured damage$^\ddagger$ & 0.0912 & 0.1638 & 6.7\% \\}
+\newcommand{\regWins}{5}
+\newcommand{\ctBeatsRandom}{2}
+\newcommand{\probeSmall}{$+0.136$}
+\newcommand{\probeLarge}{$+0.128$}
+\newcommand{\probeSmallSec}{5.5}
+\newcommand{\probeLargeSec}{31.6}
+\newcommand{\gainMin}{4.9\%}
+\newcommand{\gainMax}{80.8\%}
+\newcommand{\gainRows}{code & 0.528 & 0.447 & 15.4\% \\
+finance & 1.832 & 1.742 & 4.9\% \\
+maths & 0.306 & 0.230 & 24.8\% \\
+medicine & 0.908 & 0.775 & 14.7\% \\
+reading & 1.368 & 0.461 & 66.3\% \\
+safety & 2.000 & 1.810 & 9.5\% \\
+science & 1.841 & 0.448 & 75.6\% \\
+sql & 0.297 & 0.057 & 80.8\% \\
+summary & 1.637 & 1.177 & 28.1\% \\
+translation & 1.354 & 1.160 & 14.4\% \\}
+\newcommand{\pairRows}{code / maths & $+0.271$ & $+0.115$ & $+0.037$ & $+0.012$ \\
+finance / safety & $+0.102$ & $+0.049$ & $-0.016$ & $+0.036$ \\
+medicine / science & $+0.145$ & $+0.142$ & $+0.187$ & $-0.092$ \\
+reading / sql & $+0.004$ & $-0.003$ & $-0.030$ & $+0.009$ \\
+summary / translation & $+0.118$ & $+0.101$ & $+0.018$ & $-0.012$ \\}
+\pgfplotsset{scoreaxis/.style={ytick={0,1,2,3,4,5,6,7,8,9,10,11,12,13},yticklabels={{K-FAC crosstalk},{diagonal-Fisher damage},{abs. Fisher-weighted cosine$^\dagger$},{activation-subspace overlap$^\dagger$},{update size},{learned head$^\dagger$},{abs. update cosine$^\dagger$},{activation energy},{first-order + crosstalk},{first-order},{learned head$^\dagger$ + crosstalk},{weight overlap},{negative gradient cosine$^\dagger$},{activation shift$^\dagger$}}}}
+\pgfplotsset{addaxis/.style={ytick={0,1,2,3,4,5,6,7,8,9},yticklabels={{maths $\leftarrow$ code},{safety $\leftarrow$ finance},{translation $\leftarrow$ summary},{code $\leftarrow$ maths},{reading $\leftarrow$ sql},{science $\leftarrow$ medicine},{summary $\leftarrow$ translation},{finance $\leftarrow$ safety},{medicine $\leftarrow$ science},{sql $\leftarrow$ reading}}}}
