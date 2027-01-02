@@ -86,5 +86,31 @@ finance / safety & $+0.102$ & $+0.049$ & $-0.016$ & $+0.036$ \\
 medicine / science & $+0.145$ & $+0.142$ & $+0.187$ & $-0.092$ \\
 reading / sql & $+0.004$ & $-0.003$ & $-0.030$ & $+0.009$ \\
 summary / translation & $+0.118$ & $+0.101$ & $+0.018$ & $-0.012$ \\}
+\newcommand{\relVerdict}{inconclusive}
+\newcommand{\relExamples}{256}
+\newcommand{\relSmall}{$+0.06$}
+\newcommand{\relHalf}{$+0.10$}
+\newcommand{\relFull}{$+0.19$}
+\newcommand{\relFullThree}{0.192}
+\newcommand{\relCt}{$+0.148$}
+\newcommand{\relSize}{$-0.017$}
+\newcommand{\relCorrected}{$+0.224$}
+\newcommand{\ceilSmall}{0.24}
+\newcommand{\ceilFull}{0.44}
+\newcommand{\relNeed}{4{,}300}
+\newcommand{\relRows}{code / maths & $+0.14$ & $+0.25$ & $+0.30$ & $+0.05$ & $+0.63$ \\
+finance / safety & $+0.18$ & $+0.30$ & $+0.02$ & $-0.21$ & $+0.05$ \\
+medicine / science & $+0.16$ & $+0.27$ & $+0.19$ & $+0.12$ & $+0.30$ \\
+reading / sql & $+0.08$ & $+0.14$ & $+0.08$ & $+0.11$ & $+0.15$ \\
+summary / translation & $-0.05$ & $+0.00$ & $+0.14$ & $-0.16$ & $+0.00$ \\}
+\newcommand{\relMeanRow}{$+0.10$ & $+0.19$ & $+0.15$ & $-0.02$ & $+0.22$ \\}
+\newcommand{\relBeyond}{16}
+\newcommand{\relChance}{10}
+\newcommand{\relGapMin}{4.3}
+\newcommand{\relGapPositive}{10}
+\newcommand{\relPosRatio}{5.4}
+\newcommand{\relPosAbove}{9}
+\newcommand{\relAddRatio}{11.0}
+\newcommand{\relAddPositive}{7}
 \pgfplotsset{scoreaxis/.style={ytick={0,1,2,3,4,5,6,7,8,9,10,11,12,13},yticklabels={{K-FAC crosstalk},{diagonal-Fisher damage},{abs. Fisher-weighted cosine$^\dagger$},{activation-subspace overlap$^\dagger$},{update size},{learned head$^\dagger$},{abs. update cosine$^\dagger$},{activation energy},{first-order + crosstalk},{first-order},{learned head$^\dagger$ + crosstalk},{weight overlap},{negative gradient cosine$^\dagger$},{activation shift$^\dagger$}}}}
 \pgfplotsset{addaxis/.style={ytick={0,1,2,3,4,5,6,7,8,9},yticklabels={{maths $\leftarrow$ code},{safety $\leftarrow$ finance},{translation $\leftarrow$ summary},{code $\leftarrow$ maths},{reading $\leftarrow$ sql},{science $\leftarrow$ medicine},{summary $\leftarrow$ translation},{finance $\leftarrow$ safety},{medicine $\leftarrow$ science},{sql $\leftarrow$ reading}}}}

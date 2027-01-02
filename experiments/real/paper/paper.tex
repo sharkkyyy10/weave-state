@@ -10,8 +10,8 @@
 \input{generated.tex}
 \newcommand{\tr}{\operatorname{tr}}
 
-\title{Which Layer Breaks? Scores for Per-Layer LoRA Merge Damage\\Rank Poorly on a Pretrained Model}
-\author{sharkkyyy10\\\small Draft, 31 December 2026}
+\title{Which Layer Breaks? Single-Module LoRA Merge Damage\\Is Mostly Sampling Noise at \relExamples{} Test Examples}
+\author{sharkkyyy10\\\small Draft, 2 January 2027}
 \date{}
 
 \begin{document}
@@ -19,20 +19,21 @@
 
 \begin{abstract}
 \noindent
-When two LoRA adapters are merged, one or both tasks usually get worse. If we could predict which layers cause the loss, we could repair only those. We test this on Qwen2.5-1.5B with rank-16 adapters, five task pairs and all 196 adapted modules, measuring the damage of each module separately. A curvature score that ranked layers well on a tiny transformer (mean Spearman \toyMean{} over seven seeds) reaches only \ctMean{} here, 95\% interval \ctCI, far below the 0.5 we had set as the bar for continuing. None of the \nScores{} scores we tried does better. Two measurements suggest why a per-layer map is of limited use even if it were accurate. Merging all modules at once costs more than the single-module damages add up to, by a median factor of \addRatio{} where that factor is defined. And repairing the three modules with the largest \emph{measured} damage removes only \shareRepairMeasuredThree{} of the cost of a plain sum, while applying RegMean to every module removes \shareRegmean. We also show that bf16 evaluation cannot resolve single-module damage. The study covers one model and one rank, and we have not measured how much of the weak ranking comes from sampling noise in the damage itself.
+When two LoRA adapters are merged, one or both tasks usually get worse. If we knew which layers cause the loss, we could repair only those. We tried to build and test such a map on Qwen2.5-1.5B with rank-16 adapters, five task pairs and all 196 adapted modules, measuring the damage of each module separately. None of \nScores{} scores ranked the modules well. The best, a curvature score that had worked on a tiny transformer, reached a mean Spearman correlation of \ctMean{} against a bar of 0.5 that we had set for continuing. We then measured the damage again on \relExamples{} test examples per task and found that the target itself is unreliable. Damages from two disjoint sets of 128 examples correlate at only \relHalf, and by a rule fixed before the retest the comparison of scores is \relVerdict: these data cannot say whether the scores work. With the 64 examples we started from, even a perfect score would be expected to reach only about \ceilSmall. By extrapolation, a dependable ranking would take thousands of test examples per task. One finding does not depend on the ranking: in \relGapPositive{} of \addOrdered{} ordered pairs, merging every module at once costs more than the single-module damages add up to, by at least \relGapMin{} standard errors. We also show that bf16 evaluation cannot resolve single-module damage. The study covers one model and one rank.
 \end{abstract}
 
 \section{Introduction}
 
 LoRA \citep{lora} makes it cheap to train one adapter per task, and merging adapters \citep{taskarith,ties,regmean} makes it cheap to serve several tasks with one model. The merge often hurts, and usually we find out by building it and evaluating it. A map of the damage by layer would be more useful than a single warning: a tool could merge most layers with a cheap rule and spend effort only where the merge breaks.
 
-We had reason to think such a map was possible. In a version-control tool for adapters, we score each layer with a Kronecker-factored curvature estimate \citep{kfac} of how much one adapter's update should raise the other task's loss. On a tiny transformer trained on two synthetic tasks, this score ranked the measured damage of layers with a Spearman correlation between \toyMin{} and \toyMax{} across seven seeds. This paper reports what happened when we repeated the test on a pretrained language model. We wrote down a rule for continuing before measuring any damage on that model, and the result failed it.
+We had reason to think such a map was possible. In a version-control tool for adapters, we score each layer with a Kronecker-factored curvature estimate \citep{kfac} of how much one adapter's update should raise the other task's loss. On a tiny transformer trained on two synthetic tasks, this score ranked the measured damage of layers with a Spearman correlation between \toyMin{} and \toyMax{} across seven seeds. This paper reports what happened when we repeated the test on a pretrained language model. We wrote down a rule for continuing before measuring any damage on that model, and the result failed it. We then checked how reliable the measured damage is, and found that the test could not have been passed.
 
 Our findings, all on one 1.5B model:
 \begin{itemize}\setlength\itemsep{1pt}
-\item No score ranks single-module damage well. The best, our curvature score, averages \ctMean{} (Section~\ref{sec:rank}).
+\item No score ranks single-module damage well; the best, our curvature score, averages \ctMean{} (Section~\ref{sec:rank}).
+\item The measured damage is mostly sampling noise, even on \relExamples{} examples, so this low value is not evidence that the scores fail (Section~\ref{sec:rel}).
 \item Single-module damage does not add up to the damage of the full merge (Section~\ref{sec:add}).
-\item Repairing a few selected modules recovers little, even when they are selected with test data. Repairing all of them recovers most of the loss (Section~\ref{sec:repair}).
+\item Repairing a few selected modules recovered little in our runs. Repairing all of them recovers most of the loss (Section~\ref{sec:repair}).
 \item In bf16 arithmetic, rounding error is larger than the damage of a single module, so such measurements need float32 (Section~\ref{sec:noise}).
 \end{itemize}
 
@@ -44,7 +45,7 @@ Our findings, all on one 1.5B model:
 
 \section{Setup}
 
-\textbf{Model and adapters.} We use Qwen2.5-1.5B \citep{qwen}, with LoRA on all seven linear maps of its 28 blocks, giving 196 modules. Ten adapters share one recipe: rank 16, $\alpha=32$, AdamW at $2\times10^{-4}$ with cosine decay, 400 steps of 8 examples, at most 256 tokens, and loss on response tokens only. Each task has 3{,}200 training, 256 probe and 64 test examples, all disjoint. Every adapter improves its own task, lowering test loss by \gainMin{} to \gainMax{} (Appendix~\ref{app:adapters}).
+\textbf{Model and adapters.} We use Qwen2.5-1.5B \citep{qwen}, with LoRA on all seven linear maps of its 28 blocks, giving 196 modules. Ten adapters share one recipe: rank 16, $\alpha=32$, AdamW at $2\times10^{-4}$ with cosine decay, 400 steps of 8 examples, at most 256 tokens, and loss on response tokens only. Each task has 3{,}200 training, 256 probe and 64 test examples, all disjoint; a later retest adds 192 test examples (Section~\ref{sec:rel}). Every adapter improves its own task, lowering test loss by \gainMin{} to \gainMax{} (Appendix~\ref{app:adapters}).
 
 \textbf{Pairs.} The five pairs, fixed in advance, use each adapter once: code/maths, medicine/science, translation/summary, safety/finance and SQL/reading.
 
@@ -64,15 +65,15 @@ and per-module versions of MergeProbe's features. We use those features one at a
 
 \textbf{Statistics.} We compute Spearman correlations across the 196 modules of one ordered pair, never pooling pairs, and average the two directions. Intervals are 95\% bootstrap intervals over the five pairs. With only five units these are rough and probably too narrow.
 
-\textbf{Decision rule.} We would continue to all 45 pairs, more ranks and a 7B model only if crosstalk averaged at least 0.5 \emph{and} beat update size, with the interval of the paired difference above zero. The rule was written before any damage was measured on this model. It was not registered with a third party, and the public repository received the rule and the results together, so readers have to take the order on trust.
+\textbf{Decision rule.} We would continue to all 45 pairs, more ranks and a 7B model only if crosstalk averaged at least 0.5 \emph{and} beat update size, with the interval of the paired difference above zero. The rule was written before any damage was measured on this model. It was not registered with a third party, and the public repository received the rule and the results together, so readers have to take the order on trust. The rule for reading the retest was pushed to the public repository before the retest ran.
 
 \section{Results}
 
 \subsection{Measuring the damage of one module needs float32}\label{sec:noise}
 
-The damage of one module is small: the median absolute change is between \medMin{} and \medMax{} nats per token, depending on the ordered pair. To find the noise floor we took \noiseModules{} random modules of one ordered pair and added the update at full size and at one thousandth of it, where the true effect should be negligible. In bf16 the median absolute change was \bfFull{} at full size and \bfTiny{} at a thousandth: the arithmetic hides the effect. Part of this error is an offset common to all modules, which would not matter for ranking. But the spread between modules is also larger in bf16 than in float32 (standard deviation \bfSd{} against \fpSd), and the two rankings of the same modules barely agree (Spearman \bfRho). In float32 the medians were \fpFull{} and \fpTiny, and all \fpAbove{} modules exceeded ten times the floor. We therefore evaluate everything in float32 on the stored bf16 weights. This removes rounding noise, not the noise from testing on a finite set of examples (Section~\ref{sec:limits}).
+The damage of one module is small: the median absolute change is between \medMin{} and \medMax{} nats per token, depending on the ordered pair. To find the noise floor we took \noiseModules{} random modules of one ordered pair and added the update at full size and at one thousandth of it, where the true effect should be negligible. In bf16 the median absolute change was \bfFull{} at full size and \bfTiny{} at a thousandth: the arithmetic hides the effect. Part of this error is an offset common to all modules, which would not matter for ranking. But the spread between modules is also larger in bf16 than in float32 (standard deviation \bfSd{} against \fpSd), and the two rankings of the same modules barely agree (Spearman \bfRho). In float32 the medians were \fpFull{} and \fpTiny, and all \fpAbove{} modules exceeded ten times the floor. We therefore evaluate everything in float32 on the stored bf16 weights. This removes rounding noise, not the noise from testing on a finite set of examples (Section~\ref{sec:rel}).
 
-\subsection{No score ranks the modules well}\label{sec:rank}
+\subsection{No score ranks the modules well on 64 examples}\label{sec:rank}
 
 \begin{figure}[t]
 \centering
@@ -90,9 +91,34 @@ xtick={-0.2,-0.1,0,0.1,0.2,0.3,0.4,0.5},xticklabel style={/pgf/number format/fix
 \label{fig:scores}
 \end{figure}
 
-Figure~\ref{fig:scores} shows all \nScores{} scores. Crosstalk is highest at \ctMean{} \ctCI. Its pair averages run from \ctPairMin{} to \ctPairMax{} (Appendix~\ref{app:pairs}), so no pair comes close to 0.5. It does beat update size, which scores \sizeMean, by \diffMean{} \diffCI, and does so in \ctBeatsSize{} of 5 pairs. Overlap between the update subspaces carries no signal (\omegaMean), and the learned head does not help (\headMean). The first part of the rule fails clearly, so we stopped.
+Figure~\ref{fig:scores} shows all \nScores{} scores. Crosstalk is highest at \ctMean{} \ctCI. Its pair averages run from \ctPairMin{} to \ctPairMax{} (Appendix~\ref{app:pairs}), so no pair comes close to 0.5. It does beat update size, which scores \sizeMean, by \diffMean{} \diffCI, and does so in \ctBeatsSize{} of 5 pairs. Overlap between the update subspaces carries no signal (\omegaMean), and the learned head does not help (\headMean). The first part of the rule fails, so we stopped. Section~\ref{sec:rel} shows why this should not be read as a verdict on the scores.
 
-\textbf{Magnitude and sign.} We looked for an explanation after seeing the results, so what follows is exploratory. On average \negShare{} of single-module damages are negative (\negMin{} to \negMax{} across ordered pairs): adding the other adapter to that module slightly \emph{helps}. Crosstalk is a quadratic form and can never be negative. Against the absolute value of the damage its mean correlation rises to \absRho{} (\absMin{} to \absMax), compared with \absSizeRho{} for update size. Crosstalk thus says something about how much a module matters, but not in which direction. The first-order term is the natural candidate for the sign, but the version we computed from probe gradients does not rank damage either (\firstMean). We cannot tell whether that is because the probe gradient estimates the test gradient poorly or because the sign itself is mostly sampling noise.
+\textbf{Magnitude and sign.} We looked for an explanation after seeing the results, so what follows is exploratory. On average \negShare{} of single-module damages are negative (\negMin{} to \negMax{} across ordered pairs): adding the other adapter to that module slightly \emph{helps}. Crosstalk is a quadratic form and can never be negative. Against the absolute value of the damage its mean correlation rises to \absRho{} (\absMin{} to \absMax), compared with \absSizeRho{} for update size. Crosstalk thus says something about how much a module matters, but not in which direction. The first-order term is the natural candidate for the sign, but the version we computed from probe gradients does not rank damage either (\firstMean). The next section suggests a simpler reading: with so much noise, the sign of a small damage is close to arbitrary.
+
+\subsection{The measured damage is mostly noise}\label{sec:rel}
+
+\begin{table}[t]
+\centering\small
+\caption{Retest on \relExamples{} examples, averaged over the two directions of each pair. Halves: Spearman correlation between module damages measured on two disjoint sets of 128 examples, mean of 200 random splits. Reliability: that value stepped up to \relExamples{} examples and floored at zero. Corrected: the crosstalk correlation divided by the square root of the reliability, set to zero where the reliability is zero.}
+\label{tab:rel}
+\begin{tabular}{lrrrrr}
+\toprule
+Pair & Halves & Reliability & Crosstalk & Update size & Crosstalk, corrected \\
+\midrule
+\relRows
+\midrule
+Mean & \relMeanRow
+\bottomrule
+\end{tabular}
+\end{table}
+
+A score can only predict the part of the damage that would appear again on other examples. To measure that part we repeated the single-module runs on \relExamples{} test examples per task, the original 64 and 192 new ones, and kept the loss of every example. On the original 64 the retest reproduces the first run.
+
+We fixed the reading before the retest. Reliability is the correlation between damages from disjoint halves, stepped up to the full \relExamples{} examples with the Spearman--Brown formula. Below 0.2 the study is inconclusive. Above it, a correlation corrected for noise of at least 0.5 would mean that noise hid a working score, and anything lower that the score fails.
+
+The mean reliability is \relFullThree, just under the limit, so the result is \relVerdict{} (Table~\ref{tab:rel}). It is a narrow miss, but a value slightly above 0.2 would hardly have been more informative, since the correction is unstable at such low reliability. Crosstalk correlates with the \relExamples-example damage at \relCt{} (\relCorrected{} corrected) and update size at \relSize.
+
+Three further numbers, computed after seeing the result, show how little there is to rank. First, the largest correlation a perfect score could be expected to reach is the square root of the reliability. That is about \ceilSmall{} for 64 examples, where two disjoint sets agree at \relSmall, and \ceilFull{} for \relExamples. Our bar of 0.5 was therefore out of reach from the start, which we should have checked before setting it. Second, on average \relBeyond{} of 196 modules have a damage more than 1.96 standard errors from zero, where \relChance{} would be expected by chance. Third, if the Spearman--Brown formula holds that far, a reliability of 0.8 needs about \relNeed{} test examples per task.
 
 \subsection{Single-module damages do not add up}\label{sec:add}
 
@@ -112,9 +138,11 @@ legend style={at={(0.97,0.08)},anchor=south east,draw=none,font=\footnotesize},l
 \label{fig:add}
 \end{figure}
 
-Merging everything costs more than its parts suggest (Figure~\ref{fig:add}). In \addNegative{} of \addOrdered{} ordered pairs the single-module damages sum to a slightly negative number although the full merge does harm. In the other \addPositive{}, the full merge costs a median of \addRatio{} times the sum. Cancellation between helpful and harmful modules does not explain this: counting only the harmful ones, the median ratio is still \addPosRatio, and it exceeds one in \addPosAbove{} of \addOrdered. Nor does the sum tell us much about which merges are worst (Spearman \addRho{} over ten points). Much of the harm therefore appears only when several modules change together, and a one-module-at-a-time map cannot show it.
+Merging everything costs more than its parts suggest (Figure~\ref{fig:add}). This comparison adds up all modules instead of ranking them, and the retest supports it. On \relExamples{} examples the full merge costs more than the sum of the single-module damages in \relGapPositive{} of \addOrdered{} ordered pairs, and the gap is at least \relGapMin{} standard errors over test examples in each of them.
 
-\subsection{Selective repair recovers little}\label{sec:repair}
+How many times more is less certain, because the sum is often close to zero. On 64 examples the median ratio was \addRatio{} over the \addPositive{} ordered pairs with a positive sum; on \relExamples{} it is \relAddRatio{} over \relAddPositive. Counting only the harmful modules gives a more stable comparison, and a cautious one, since noise inflates a sum of positive parts. The median ratio is then \addPosRatio{} on 64 examples and \relPosRatio{} on \relExamples, and it exceeds one in \relPosAbove{} of \addOrdered{} ordered pairs on the larger set. Much of the harm therefore appears only when several modules change together, and a one-module-at-a-time map cannot show it, however precisely it is measured.
+
+\subsection{Selective repair recovered little}\label{sec:repair}
 
 \begin{table}[t]
 \centering\small
@@ -131,15 +159,15 @@ Merge & Mean cost & Worst-task cost & Cost removed \\
 
 For the practical test we merged with a plain sum and replaced it by RegMean \citep{regmean}, a closed-form regression on each task's input statistics, at selected modules only (Table~\ref{tab:repair}). RegMean weighs both tasks equally, and nothing was tuned. Repairing the top three modules by crosstalk removes \shareRepairCrosstalkThree{} of the cost, against \shareRepairRandomThree{} for three random modules, but it beats the random choice in only \ctBeatsRandom{} of 5 pairs. Ten modules remove \shareRepairCrosstalkTen. Choosing the three modules with the largest measured damage, which a real tool could not do, removes \shareRepairMeasuredThree.
 
-This is not only a failure of ranking. Measured damage is spread thinly: the three largest single-module effects make up just \topShareMin{} to \topShareMax{} of the total absolute effect. RegMean at every module removes \shareRegmean, and beats TIES \citep{ties} in \regWins{} of 5 pairs. It needs input statistics from both tasks, but so do the better scores. If those statistics are available, we see no reason in our data to select modules at all.
+The selective rows inherit the noise of Section~\ref{sec:rel}. The modules with the largest measured damage are partly chosen by chance, so a better measurement might select better ones, and differences of a few percent between these rows should not be interpreted. The gap to a full repair is far larger. RegMean at every module removes \shareRegmean, and beats TIES \citep{ties} in \regWins{} of 5 pairs. It needs input statistics from both tasks, but so do the better scores. If those statistics are available, we see no reason in our data to select modules at all.
 
 \subsection{Cost of the score}
 
-Crosstalk is cheap. With 16 probe examples per task it does as well as with 256 (\probeSmall{} against \probeLarge), and profiling takes \probeSmallSec{} instead of \probeLargeSec{} seconds per task on a laptop RTX A4000. More probe data is not what it lacks.
+Crosstalk is cheap. With 16 probe examples per task it does as well as with 256 (\probeSmall{} against \probeLarge), and profiling takes \probeSmallSec{} instead of \probeLargeSec{} seconds per task on a laptop RTX A4000. This comparison uses the 64-example damage, so it is subject to the same noise.
 
 \section{Limitations}\label{sec:limits}
 
-\textbf{Sampling noise in the damage.} This is the most important gap. We measure damage on 64 test examples, which for some tasks means very few response tokens (\tokMin{} at the least, \tokMax{} at the most). Our float32 check shows that the measurement is exact \emph{for those examples}; it does not show that another 64 examples would rank the modules in the same way. If they would not, no score could correlate strongly with our measurements, and the low values in Figure~\ref{fig:scores} would partly reflect the target and not the scores. A split-half reliability estimate would settle this, but we did not store per-example losses. Until it is done, our result says that these scores do not predict damage \emph{as measured here}. The full-merge damages, and the gap between RegMean and the plain sum, are much larger effects and depend less on this. The small differences between the selective repairs are exposed to it.
+\textbf{Sampling noise in the damage.} The ranking of scores in Figure~\ref{fig:scores} is not informative, for the reason given in Section~\ref{sec:rel}. Reliability also differs between pairs, and our average is over five. For some tasks the test sets contain very few response tokens (\tokMin{} at the least for the original 64 examples, \tokMax{} at the most). The repair experiment was run on the 64 examples only.
 
 \textbf{Scope.} We tested one model, one rank, one seed per adapter, one training recipe and five pairs. The other 40 pairs, other ranks and the 7B model were conditional on passing the rule and were not run.
 
@@ -149,7 +177,7 @@ Crosstalk is cheap. With 16 probe examples per task it does as well as with 256 
 
 \section{Conclusion}
 
-A score that worked on a tiny model did not carry over to a pretrained one, and neither did any alternative we tried. The better argument against per-layer repair may be the other two measurements: damage appears when modules change together, and it is spread over many of them. For the adapters we studied, a merge that treats every module with some knowledge of both tasks' inputs was far more effective than finding the layer that breaks. The next step is to measure how reliable single-module damage is. After that, scores for groups of modules look more promising than better scores for single ones.
+We set out to find the layer that breaks, and found that we could not measure it. At \relExamples{} test examples per task, the damage of a single module is mostly sampling noise, so our low correlations say little about the scores. Anyone who evaluates a per-layer damage score should first report how well the measured damage agrees with itself on other examples. The stronger argument against a per-layer map is that damage appears when modules change together. For the adapters we studied, a merge that treats every module with some knowledge of both tasks' inputs was far more effective than repairing a few. Scores for groups of modules, whose effects are larger and easier to measure, look like the better next step.
 
 \paragraph{Code and data.} Code, protocol and all per-module results are at \url{https://github.com/sharkkyyy10/weave-state} under \texttt{experiments/real}. Every measured number in this paper is generated from those files.
 

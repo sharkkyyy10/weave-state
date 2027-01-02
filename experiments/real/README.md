@@ -78,6 +78,9 @@ the square root of that reliability.
   fails is withdrawn.
 - **SCORE FAILS** otherwise: noise does not explain the weak ranking.
 
+Outcome: **INCONCLUSIVE**, narrowly (mean reliability 0.192). The go/stop decision stands as a decision
+to stop spending on this, but it is not evidence that the score fails. Details in [`RESULTS.md`](RESULTS.md).
+
 ## Reproduce
 
 ```bash

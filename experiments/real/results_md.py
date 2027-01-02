@@ -134,7 +134,10 @@ def render_size(size: str, rank: int) -> list[str]:
             lines.append(f"| {name} | " + " | ".join(f"{v[c]:+.3f}" for c in cols) + " |")
         lines += [
             "",
-            f"Two disjoint sets of 64 examples, the size of the first run, agree at {r['split_64']:+.3f}.",
+            f"Two disjoint sets of 64 examples, the size of the first run, agree at {r['split_64']:+.3f}, "
+            f"so even a perfect score would be expected to reach only about {r['split_64'] ** 0.5:.2f} there "
+            f"({r['reliability_256'] ** 0.5:.2f} on {r['examples']:.0f} examples). The go/stop bar of 0.5 "
+            "was out of reach, and the table of scores above does not show that the scores fail.",
             "",
         ]
     reps = [load(f) for f in sorted((base / "repair").glob("*.json"))]

@@ -50,6 +50,19 @@ code:maths +0.27 / +0.04, finance:safety +0.10 / -0.02, medicine:science +0.14 /
 
 Additivity: the damage of merging every module at once is 5.49x the sum of single-module damages (median over the 8 of 10 ordered pairs whose sum is positive; the ratio is undefined for the rest). Spearman between the two over all 10: +0.24.
 
+**Reliability retest on 256 test examples: INCONCLUSIVE.** The rule is in [README.md](README.md) and was pushed before the retest ran.
+
+| pair | halves of 128 agree (Spearman) | reliability at 256 | crosstalk | size | crosstalk, corrected for noise |
+|---|---:|---:|---:|---:|---:|
+| code:maths | +0.144 | +0.250 | +0.299 | +0.053 | +0.626 |
+| finance:safety | +0.178 | +0.299 | +0.023 | -0.211 | +0.053 |
+| medicine:science | +0.162 | +0.273 | +0.192 | +0.119 | +0.295 |
+| reading:sql | +0.078 | +0.140 | +0.083 | +0.112 | +0.146 |
+| summary:translation | -0.048 | +0.000 | +0.143 | -0.158 | +0.000 |
+| **mean** | +0.103 | +0.192 | +0.148 | -0.017 | +0.224 |
+
+Two disjoint sets of 64 examples, the size of the first run, agree at +0.060, so even a perfect score would be expected to reach only about 0.24 there (0.44 on 256 examples). The go/stop bar of 0.5 was out of reach, and the table of scores above does not show that the scores fail.
+
 Repair, 5 pairs. Cost = rise in test loss over each adapter alone, mean of both tasks; share = how much of `sum`'s cost is removed:
 
 | merge | mean cost | worst-task cost | share of sum's cost removed |

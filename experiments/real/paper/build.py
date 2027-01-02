@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -52,6 +53,7 @@ REPAIR = [
 ]
 
 
+NOT_MODULES = ("target", "other", "gap_first_64", "alone", "tokens", "all")
 PLOT_CI = "\\addplot[only marks,mark=*,mark size=1.6pt,error bars/.cd,x dir=both,x explicit] "
 
 
@@ -88,6 +90,56 @@ def num(x: float, digits: int = 3) -> str:
 
 def interval(ci: list[float]) -> str:
     return f"$[{ci[0]:+.3f}, {ci[1]:+.3f}]$"
+
+
+def rate(total: list[float], tokens: list[int]) -> tuple[float, float]:
+    """Loss change per token over all examples, and its standard error over examples."""
+    n, all_tokens = len(tokens), sum(tokens)
+    r = sum(total) / all_tokens
+    var = sum((x - r * t) ** 2 for x, t in zip(total, tokens, strict=True)) * n / (n - 1)
+    return r, math.sqrt(var) / all_tokens
+
+
+def retest(m: dict[str, str]) -> None:
+    """Macros of the 256-example retest. Everything not read from reliability.json is post hoc."""
+    rel = load(BASE / "reliability.json")
+    r = rel["mean"]
+    m["relVerdict"] = rel["verdict"].lower()
+    m["relExamples"] = f"{r['examples']:.0f}"
+    m["relSmall"], m["relHalf"], m["relFull"] = (
+        num(r[k], 2) for k in ("split_64", "split_128", "reliability_256")
+    )
+    m["relFullThree"] = f"{r['reliability_256']:.3f}"
+    m["relCt"], m["relSize"], m["relCorrected"] = (num(r[k]) for k in ("crosstalk", "size", "corrected"))
+    m["ceilSmall"] = f"{math.sqrt(r['split_64']):.2f}"
+    m["ceilFull"] = f"{math.sqrt(r['reliability_256']):.2f}"
+    need = r["examples"] * 4 * (1 - r["reliability_256"]) / r["reliability_256"]
+    m["relNeed"] = f"{round(need, -2):,.0f}".replace(",", "{,}")
+    fields = ("split_128", "reliability_256", "crosstalk", "size", "corrected")
+    m["relRows"] = "\n".join(
+        f"{p.replace('__', ' / ')} & " + " & ".join(num(v[k], 2) for k in fields) + r" \\"
+        for p, v in sorted(rel["pairs"].items())
+    )
+    m["relMeanRow"] = " & ".join(num(r[k], 2) for k in fields) + r" \\"
+    beyond, gaps, harmful, ratios = [], [], [], []
+    for f in sorted((BASE / "retest").glob("*.json")):
+        d = load(f)
+        tokens, mods = d["tokens"], sorted(k for k in d if k not in NOT_MODULES)
+        each = [rate(d[x], tokens) for x in mods]
+        beyond.append(sum(abs(v) > 1.96 * se for v, se in each))
+        gap = [a - sum(d[x][i] for x in mods) for i, a in enumerate(d["all"])]
+        value, se = rate(gap, tokens)
+        gaps.append(value / se)
+        full, total = rate(d["all"], tokens)[0], sum(v for v, _ in each)
+        harmful.append(full / sum(v for v, _ in each if v > 0))
+        if total > 0:
+            ratios.append(full / total)
+    m["relBeyond"], m["relChance"] = f"{statistics.fmean(beyond):.0f}", f"{0.05 * len(mods):.0f}"
+    m["relGapMin"] = f"{min(gaps):.1f}"
+    m["relGapPositive"] = str(sum(g > 2 for g in gaps))
+    m["relPosRatio"] = f"{statistics.median(harmful):.1f}"
+    m["relPosAbove"] = str(sum(h > 1 for h in harmful))
+    m["relAddRatio"], m["relAddPositive"] = f"{statistics.median(ratios):.1f}", str(len(ratios))
 
 
 def render() -> str:
@@ -213,6 +265,7 @@ def render() -> str:
         + r" \\"
         for p in sorted(pairs)
     )
+    retest(m)
     head = "% Written by build.py from the committed results. Do not edit.\n"
     return head + "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in m.items()) + "".join(styles)
 
